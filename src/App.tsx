@@ -5,12 +5,14 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import bgUsbGuard from "./assets/bg-usb-guard.jpg";
 import logoUsbGuard from "./assets/logo-usb-guard.png";
 import {
+  Activity,
   AlertTriangle,
   ArrowUp,
   ArrowUpRight,
   BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
   Cpu,
   Eye,
   EyeOff,
@@ -20,6 +22,7 @@ import {
   Lock,
   RefreshCw,
   ScanSearch,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   ShieldX,
@@ -344,6 +347,11 @@ export function App() {
     );
   }, [drives, scanResults, dismissedAlerts]);
 
+  const encryptedDriveCount = useMemo(
+    () => drives.filter((d) => d.vaultExists).length,
+    [drives],
+  );
+
   const createChecks = useMemo(() => {
     const lengthValid = pin.length >= 6 && pin.length <= 64;
     const matches = pin.length > 0 && pin === confirmPin;
@@ -496,11 +504,11 @@ export function App() {
   if (showSplash) {
     return (
       <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-vinyl px-6 text-[#f5ede2]">
-        <div className="pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden">
+        <div className="pointer-events-none fixed inset-0 z-0 transform-gpu overflow-hidden">
           <img src={bgUsbGuard} alt="" className="h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-br from-vinyl/85 via-vinyl/75 to-olive/85" />
+          <div className="absolute inset-0 bg-gradient-to-br from-vinyl/45 via-vinyl/35 to-olive/45" />
         </div>
-        <div className="flex w-full max-w-md flex-col items-center rounded-3xl border border-patina/75 bg-olive/92 px-8 py-10 text-center shadow-2xl shadow-vinyl/80">
+        <div className="relative z-10 flex w-full max-w-md flex-col items-center rounded-3xl border border-patina/75 bg-olive/90 px-8 py-10 text-center shadow-2xl shadow-vinyl/80">
             <div className="relative mb-6 flex items-center justify-center">
               <div className="absolute -inset-3 rounded-3xl bg-curtain/15 blur-xl" />
               <img
@@ -534,37 +542,69 @@ export function App() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden bg-vinyl text-[#f5ede2]">
-      {/* Fixed GPU-composited background layer prevents scroll repaints in WebView2 */}
-      <div className="pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden">
+      {/* Fixed GPU-composited background layer above base bg-vinyl, below z-10 content */}
+      <div className="pointer-events-none fixed inset-0 z-0 transform-gpu overflow-hidden">
         <img src={bgUsbGuard} alt="" className="h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-br from-vinyl/80 via-vinyl/68 to-olive/80" />
+        <div className="absolute inset-0 bg-gradient-to-br from-vinyl/35 via-vinyl/20 to-olive/35" />
       </div>
-        <div
+      {/* Main Workspace & Sections */}
+      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col px-6 sm:px-8">
+        {/* Page 1: Editorial Home Page & Active Workspace */}
+        <section
           id="home"
-          className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-6 py-8"
+          className="flex min-h-screen flex-col justify-between gap-3 py-3.5 sm:py-4"
         >
-          {/* Page 1: Active Workspace */}
-          <div className="flex min-h-[calc(100vh-4rem)] flex-col justify-center gap-5">
-            {/* Header */}
-            <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-patina/70 bg-olive/92 px-5 py-4 shadow-xl shadow-vinyl/70">
-            <div className="flex items-center gap-3.5">
+          {/* Top Navigation Bar */}
+          <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-patina/75 bg-olive/88 px-4 py-2.5 shadow-xl shadow-vinyl/70">
+            <div className="flex items-center gap-3">
               <img
                 src={logoUsbGuard}
                 alt="USB Guard logo"
-                className="h-11 w-11 rounded-xl border border-curtain/45 object-cover shadow-md shadow-vinyl/60"
+                className="h-9 w-9 shrink-0 rounded-xl border border-curtain/45 object-cover shadow-md shadow-vinyl/60"
               />
               <div>
-                <h1 className="text-xl font-semibold tracking-tight text-[#fff5ea]">USB Guard</h1>
-                <p className="text-xs text-[#b7c7c5]">
-                  Automatic USB Defender threat scanning &amp; VeraCrypt container management
-                </p>
+                <h1 className="text-base leading-tight font-bold tracking-tight text-[#fff5ea]">
+                  USB Guard
+                </h1>
+                <p className="text-[11px] text-[#9cb2af]">Defender &amp; VeraCrypt</p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2.5">
+            <nav className="hidden items-center gap-6 text-[11px] font-semibold tracking-[0.16em] text-[#b7c7c5] uppercase lg:flex">
+              <button
+                type="button"
+                onClick={() => scrollToSection("home")}
+                className="text-curtain transition hover:text-[#ffe1be]"
+              >
+                Home
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("features")}
+                className="transition hover:text-curtain"
+              >
+                Features
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("how-to-use")}
+                className="transition hover:text-curtain"
+              >
+                How to Use
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("about")}
+                className="transition hover:text-curtain"
+              >
+                About
+              </button>
+            </nav>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
               {veraCrypt && (
                 <div
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
                     veraCrypt.installed
                       ? "border-patina bg-patina/40 text-curtain"
                       : "border-[#c95b42]/60 bg-[#592118]/70 text-[#ffd8cf]"
@@ -576,41 +616,34 @@ export function App() {
                 </div>
               )}
 
-              {privilege && (
+              {privilege && privilege.isElevated ? (
                 <div
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${
-                    privilege.isElevated
-                      ? "border-patina bg-patina/50 text-[#e4f2ee]"
-                      : "border-curtain/45 bg-mahogany/45 text-curtain"
-                  }`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-patina bg-patina/50 px-2.5 py-1.5 text-xs font-medium text-[#e4f2ee]"
                   title={privilege.message}
                 >
-                  {privilege.isElevated ? (
-                    <ShieldCheck className="h-3.5 w-3.5 text-curtain" />
-                  ) : (
-                    <ShieldAlert className="h-3.5 w-3.5 text-curtain" />
-                  )}
-                  <span>{privilege.isElevated ? "Administrator" : "Standard User"}</span>
+                  <ShieldCheck className="h-3.5 w-3.5 text-curtain" />
+                  <span>Administrator</span>
                 </div>
-              )}
-
-              {privilege && !privilege.isElevated && (
-                <button
-                  type="button"
-                  onClick={() => void handleElevate()}
-                  disabled={elevating}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-curtain/50 bg-mahogany/60 px-3 py-1.5 text-xs font-semibold text-curtain transition hover:bg-mahogany disabled:opacity-50"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>{elevating ? "Requesting UAC..." : "Relaunch as Admin"}</span>
-                </button>
+              ) : (
+                privilege && (
+                  <button
+                    type="button"
+                    onClick={() => void handleElevate()}
+                    disabled={elevating}
+                    title={privilege.message}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-curtain px-3 py-1.5 text-xs font-semibold text-vinyl transition hover:bg-[#ffd4a6] disabled:opacity-50"
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                    <span>{elevating ? "Requesting UAC..." : "Relaunch as Admin"}</span>
+                  </button>
+                )
               )}
 
               <button
                 type="button"
                 onClick={() => void loadEnvironment()}
                 disabled={loadingDrives}
-                className="inline-flex items-center gap-2 rounded-lg border border-patina bg-vinyl/90 px-3 py-1.5 text-xs font-medium text-[#f5ede2] transition hover:border-curtain/60 hover:text-curtain disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-patina bg-vinyl/90 px-3 py-1.5 text-xs font-medium text-[#f5ede2] transition hover:border-curtain/60 hover:text-curtain disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loadingDrives ? "animate-spin" : ""}`} />
                 <span>Scan Drives</span>
@@ -618,685 +651,791 @@ export function App() {
             </div>
           </header>
 
-          {/* Threat Detection Alert Banner(s) */}
-          {activeThreatAlerts.map((alert) => (
-            <div
-              key={alert.driveLetter}
-              role="alert"
-              className="flex flex-col gap-3 rounded-xl border border-[#c95b42]/70 bg-[#4d1c15]/92 px-4 py-3.5 text-sm text-[#ffe3dc] shadow-lg shadow-vinyl/70"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <ShieldX className="mt-0.5 h-5 w-5 shrink-0 text-curtain" />
-                  <div>
-                    <p className="font-semibold text-[#fff2ee]">
-                      Threat Detected on USB Drive {alert.driveLetter} —{" "}
-                      {alert.threatType ?? "Malware"}
-                      {alert.threatName ? ` (${alert.threatName})` : ""}
-                    </p>
-                    {alert.affectedPaths.length > 0 ? (
-                      <p className="mt-1 font-mono text-xs text-curtain/90">
-                        Affected path{alert.affectedPaths.length > 1 ? "s" : ""}:{" "}
-                        {alert.affectedPaths.join(", ")}
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-xs text-[#f6cec4]">{alert.message}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleScanDrive(alert.driveLetter)}
-                    disabled={scanningDrives.includes(alert.driveLetter)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-curtain/40 bg-mahogany/70 px-2.5 py-1 text-xs font-medium text-curtain transition hover:bg-mahogany disabled:opacity-50"
-                  >
-                    <ScanSearch className="h-3.5 w-3.5" />
-                    <span>
-                      {scanningDrives.includes(alert.driveLetter) ? "Scanning..." : "Re-scan"}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDismissAlert(alert.driveLetter)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-patina/70 bg-vinyl/80 px-2.5 py-1 text-xs font-medium text-[#f5ede2] transition hover:border-curtain/50"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    <span>Dismiss</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-
-          {/* VeraCrypt Availability Warning */}
-          {veraCrypt && !veraCrypt.installed && (
-            <div className="flex items-start gap-3 rounded-xl border border-[#c95b42]/50 bg-mahogany/55 px-4 py-3 text-xs sm:text-sm text-[#ffe6df]">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-curtain" />
+          {/* Center Stage: Hero Intro + Critical Alerts + Aligned 2-Column Workspace */}
+          <div className="flex flex-col gap-4">
+            {/* Editorial Home Hero Strip */}
+            <div className="flex flex-col justify-between gap-4 px-1 md:flex-row md:items-end">
               <div>
-                <p className="font-medium text-curtain">VeraCrypt installation required</p>
-                <p className="mt-0.5 text-xs text-[#f2d6c7]">{veraCrypt.message}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Elevation Prompt Banner when running un-elevated */}
-          {privilege && !privilege.isElevated && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-curtain/40 bg-mahogany/55 px-4 py-3 text-sm text-[#f9e7d4]">
-              <div className="flex items-center gap-2.5">
-                <ShieldAlert className="h-4 w-4 shrink-0 text-curtain" />
-                <p className="text-xs sm:text-sm">
-                  Running as Standard User. Administrator privileges are required to create, mount,
-                  or dismount VeraCrypt containers.
+                <p className="inline-flex items-center gap-2 text-[10px] font-semibold tracking-[0.22em] text-curtain uppercase">
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-curtain" />
+                  <span>Windows Defender Auto-Scan &middot; VeraCrypt AES-256</span>
+                </p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#fff5ea] sm:text-[28px]">
+                  Protect Every USB Drive Before You Open It
+                </h2>
+                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#b7c7c5]">
+                  Screens newly inserted removable drives for malware automatically and locks private
+                  files inside PIN-protected VeraCrypt containers.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => void handleElevate()}
-                disabled={elevating}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-curtain px-3 py-1.5 text-xs font-semibold text-vinyl transition hover:bg-[#ffd4a6] disabled:opacity-50"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>{elevating ? "Elevating..." : "Relaunch as Administrator"}</span>
-              </button>
-            </div>
-          )}
 
-          {/* Feedback Banner */}
-          {feedback && (
-            <div
-              className={`flex items-start gap-3 rounded-xl border px-4 py-3 text-sm ${
-                feedback.kind === "success"
-                  ? "border-curtain/45 bg-patina/55 text-[#f7eee2]"
-                  : feedback.kind === "error"
-                    ? "border-[#c95b42]/60 bg-[#4d1c15]/80 text-[#ffe3dc]"
-                    : "border-patina bg-olive/80 text-[#f5ede2]"
-              }`}
-            >
-              {feedback.kind === "success" ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-curtain" />
-              ) : (
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-curtain" />
-              )}
-              <p className="leading-relaxed">{feedback.text}</p>
-            </div>
-          )}
-
-          {/* Main Grid */}
-          <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-12">
-            {/* Left Column: Connected USB Drives */}
-            <section className="flex h-full flex-col gap-4 rounded-2xl border border-patina/70 bg-olive/92 p-5 shadow-2xl shadow-vinyl/70 md:col-span-6">
-              <div className="flex items-center justify-between border-b border-patina/50 pb-3">
-                <div className="flex items-center gap-2">
-                  <HardDrive className="h-4 w-4 text-curtain" />
-                  <h2 className="text-sm font-semibold text-[#fff5ea]">Connected USB Drives</h2>
+              {/* Compact Studio Telemetry Pills */}
+              <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-patina/70 bg-olive/80 px-3 py-2 shadow-md shadow-vinyl/50">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-[#9cb2af] uppercase">
+                    <Activity className="h-3 w-3 text-curtain" />
+                    <span>Monitor</span>
+                  </div>
+                  <p className="mt-0.5 text-xs font-semibold text-[#fff5ea]">
+                    {scanningDrives.length > 0
+                      ? `Scanning (${scanningDrives.length})`
+                      : "Auto Armed"}
+                  </p>
                 </div>
-                <span className="rounded-full border border-patina/80 bg-vinyl/80 px-2.5 py-0.5 text-xs text-curtain">
-                  {drives.length} detected
-                </span>
+
+                <div className="rounded-xl border border-patina/70 bg-olive/80 px-3 py-2 shadow-md shadow-vinyl/50">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-[#9cb2af] uppercase">
+                    <Usb className="h-3 w-3 text-curtain" />
+                    <span>Volumes</span>
+                  </div>
+                  <p className="mt-0.5 text-xs font-semibold text-[#fff5ea]">
+                    {drives.length} USB &middot; {encryptedDriveCount} Vault
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-patina/70 bg-olive/80 px-3 py-2 shadow-md shadow-vinyl/50">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-[#9cb2af] uppercase">
+                    <Shield className="h-3 w-3 text-curtain" />
+                    <span>Threats</span>
+                  </div>
+                  <p className="mt-0.5 text-xs font-semibold text-[#fff5ea]">
+                    {activeThreatAlerts.length === 0
+                      ? "Clean · C: Safe"
+                      : `${activeThreatAlerts.length} Alert(s)`}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-patina/70 bg-olive/80 px-3 py-2 shadow-md shadow-vinyl/50">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-[#9cb2af] uppercase">
+                    <FolderLock className="h-3 w-3 text-curtain" />
+                    <span>Crypto</span>
+                  </div>
+                  <p className="mt-0.5 text-xs font-semibold text-[#fff5ea]">AES + SHA-512</p>
+                </div>
               </div>
+            </div>
 
-              {loadingDrives ? (
-                <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-patina/70 bg-vinyl/50 py-12 text-center">
-                  <RefreshCw className="mb-2.5 h-6 w-6 animate-spin text-curtain" />
-                  <p className="text-sm text-[#c7d5d3]">Scanning Windows USB volumes...</p>
-                </div>
-              ) : drives.length === 0 ? (
-                <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-patina/70 bg-vinyl/50 px-4 py-12 text-center">
-                  <Usb className="mb-3 h-7 w-7 text-patina" />
-                  <p className="text-sm font-medium text-[#f5ede2]">
-                    No removable USB drives found
-                  </p>
-                  <p className="mt-1 max-w-xs text-xs text-[#9cb2af]">
-                    Insert a USB flash drive to trigger an automatic Windows Defender scan and
-                    manage its VeraCrypt vault.
-                  </p>
-                </div>
-              ) : (
-                <ul className="flex flex-1 flex-col gap-3">
-                  {drives.map((drive) => {
-                    const isSelected = drive.driveLetter === selectedDrive;
-                    const isScanning = scanningDrives.includes(drive.driveLetter);
-                    const scanResult = scanResults[drive.driveLetter];
-                    const scanBadgeState = isScanning ? "Scanning" : scanResult?.status;
+            {/* Threat Detection Alert Banner(s) */}
+            {activeThreatAlerts.map((alert) => (
+              <div
+                key={alert.driveLetter}
+                role="alert"
+                className="flex flex-col gap-2 rounded-xl border border-[#c95b42]/70 bg-[#4d1c15]/92 px-4 py-2.5 text-xs sm:text-sm text-[#ffe3dc] shadow-lg shadow-vinyl/70"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <ShieldX className="mt-0.5 h-4 w-4 shrink-0 text-curtain" />
+                    <div>
+                      <p className="font-semibold text-[#fff2ee]">
+                        Threat Detected on USB Drive {alert.driveLetter} —{" "}
+                        {alert.threatType ?? "Malware"}
+                        {alert.threatName ? ` (${alert.threatName})` : ""}
+                      </p>
+                      {alert.affectedPaths.length > 0 ? (
+                        <p className="mt-0.5 font-mono text-[11px] text-curtain/90">
+                          Affected path{alert.affectedPaths.length > 1 ? "s" : ""}:{" "}
+                          {alert.affectedPaths.join(", ")}
+                        </p>
+                      ) : (
+                        <p className="mt-0.5 text-xs text-[#f6cec4]">{alert.message}</p>
+                      )}
+                    </div>
+                  </div>
 
-                    return (
-                      <li
-                        key={drive.driveLetter}
-                        className={`rounded-xl border p-3.5 transition ${
-                          scanResult?.status === "ThreatDetected"
-                            ? "border-[#c95b42]/70 bg-[#4d1c15]/55"
-                            : isSelected
-                              ? "border-curtain/75 bg-mahogany/30 shadow-md shadow-vinyl/50"
-                              : "border-patina/60 bg-vinyl/70 hover:border-patina"
-                        }`}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleScanDrive(alert.driveLetter)}
+                      disabled={scanningDrives.includes(alert.driveLetter)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-curtain/40 bg-mahogany/70 px-2.5 py-1 text-xs font-medium text-curtain transition hover:bg-mahogany disabled:opacity-50"
+                    >
+                      <ScanSearch className="h-3.5 w-3.5" />
+                      <span>
+                        {scanningDrives.includes(alert.driveLetter) ? "Scanning..." : "Re-scan"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDismissAlert(alert.driveLetter)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-patina/70 bg-vinyl/80 px-2.5 py-1 text-xs font-medium text-[#f5ede2] transition hover:border-curtain/50"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>Dismiss</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {/* VeraCrypt Missing Warning */}
+            {veraCrypt && !veraCrypt.installed && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-[#c95b42]/50 bg-mahogany/65 px-4 py-2 text-xs text-[#ffe6df]">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-curtain" />
+                <div>
+                  <span className="font-medium text-curtain">VeraCrypt installation required: </span>
+                  <span className="text-[#f2d6c7]">{veraCrypt.message}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Feedback Banner */}
+            {feedback && (
+              <div
+                className={`flex items-start gap-2.5 rounded-xl border px-4 py-2 text-xs sm:text-sm ${
+                  feedback.kind === "success"
+                    ? "border-curtain/45 bg-patina/60 text-[#f7eee2]"
+                    : feedback.kind === "error"
+                      ? "border-[#c95b42]/60 bg-[#4d1c15]/85 text-[#ffe3dc]"
+                      : "border-patina bg-olive/85 text-[#f5ede2]"
+                }`}
+              >
+                {feedback.kind === "success" ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-curtain" />
+                ) : (
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-curtain" />
+                )}
+                <p className="leading-snug">{feedback.text}</p>
+              </div>
+            )}
+
+            {/* Main 2-Column Workspace Grid */}
+            <div className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-12">
+              {/* Left Column: Connected USB Drives */}
+              <section className="flex h-full flex-col gap-3.5 rounded-2xl border border-patina/75 bg-olive/88 p-5 shadow-2xl shadow-vinyl/70 md:col-span-6">
+                <div className="flex min-h-[42px] items-center justify-between border-b border-patina/50 pb-3">
+                  <div className="flex items-center gap-2">
+                    <HardDrive className="h-4 w-4 text-curtain" />
+                    <h3 className="text-sm font-semibold text-[#fff5ea]">Connected USB Drives</h3>
+                  </div>
+                  <span className="rounded-full border border-patina/80 bg-vinyl/80 px-2.5 py-0.5 text-xs text-curtain">
+                    {drives.length} detected
+                  </span>
+                </div>
+
+                {loadingDrives ? (
+                  <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-patina/70 bg-vinyl/50 py-10 text-center">
+                    <RefreshCw className="mb-2 h-6 w-6 animate-spin text-curtain" />
+                    <p className="text-sm text-[#c7d5d3]">Scanning Windows USB volumes...</p>
+                  </div>
+                ) : drives.length === 0 ? (
+                  <div className="flex flex-1 flex-col justify-between gap-4">
+                    <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-patina/70 bg-vinyl/55 px-5 py-6 text-center">
+                      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-patina/70 bg-olive/85 text-curtain">
+                        <Usb className="h-5 w-5" />
+                      </div>
+                      <p className="text-sm font-semibold text-[#f5ede2]">
+                        Waiting for Removable USB Drive
+                      </p>
+                      <p className="mt-1 max-w-xs text-xs leading-relaxed text-[#9cb2af]">
+                        Insert any flash drive to run an automatic Defender malware scan and manage
+                        its PIN-locked container.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void loadEnvironment()}
+                        className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-patina/80 bg-olive/90 px-3 py-1.5 text-xs font-medium text-[#f5ede2] transition hover:border-curtain/60 hover:text-curtain"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedDrive(drive.driveLetter)}
-                            className="flex-1 text-left"
+                        <RefreshCw className="h-3.5 w-3.5 text-curtain" />
+                        <span>Refresh Drive List</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-center text-[11px] text-[#b7c7c5]">
+                      <div className="rounded-lg border border-patina/50 bg-vinyl/65 px-2 py-2">
+                        <span className="block font-semibold text-curtain">01. Insert</span>
+                        <span>Plug &amp; Play Watch</span>
+                      </div>
+                      <div className="rounded-lg border border-patina/50 bg-vinyl/65 px-2 py-2">
+                        <span className="block font-semibold text-curtain">02. Scan</span>
+                        <span>Windows Defender</span>
+                      </div>
+                      <div className="rounded-lg border border-patina/50 bg-vinyl/65 px-2 py-2">
+                        <span className="block font-semibold text-curtain">03. Vault</span>
+                        <span>AES-256 Lock</span>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-1 flex-col justify-between gap-3">
+                    <ul className="flex max-h-[300px] flex-1 flex-col gap-2.5 overflow-y-auto pr-1">
+                      {drives.map((drive) => {
+                        const isSelected = drive.driveLetter === selectedDrive;
+                        const isScanning = scanningDrives.includes(drive.driveLetter);
+                        const scanResult = scanResults[drive.driveLetter];
+                        const scanBadgeState = isScanning ? "Scanning" : scanResult?.status;
+
+                        return (
+                          <li
+                            key={drive.driveLetter}
+                            className={`rounded-xl border p-3 transition ${
+                              scanResult?.status === "ThreatDetected"
+                                ? "border-[#c95b42]/70 bg-[#4d1c15]/55"
+                                : isSelected
+                                  ? "border-curtain/75 bg-mahogany/30 shadow-md shadow-vinyl/50"
+                                  : "border-patina/60 bg-vinyl/70 hover:border-patina"
+                            }`}
                           >
-                            <div className="flex items-center gap-2">
-                              <span className="rounded-md border border-curtain/30 bg-mahogany/55 px-2 py-0.5 font-mono text-xs font-semibold text-curtain">
-                                {drive.driveLetter}
-                              </span>
-                              <span className="text-sm font-medium text-[#fff5ea]">
-                                {drive.volumeLabel}
-                              </span>
-                            </div>
-                            <p className="mt-1.5 text-xs text-[#b7c7c5]">
-                              {drive.model ?? "USB Storage Volume"} · {drive.fileSystem} ·{" "}
-                              {formatBytes(drive.totalBytes)}
-                            </p>
-                          </button>
-
-                          <div className="flex flex-col items-end gap-1.5">
-                            <span
-                              className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${getVaultBadgeClasses(
-                                drive,
-                              )}`}
-                            >
-                              {drive.vaultStatus}
-                            </span>
-
-                            {scanBadgeState && (
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${getScanBadgeClasses(
-                                  scanBadgeState,
-                                )}`}
-                                title={scanResult?.message}
-                              >
-                                {isScanning && <RefreshCw className="h-3 w-3 animate-spin" />}
-                                {scanBadgeState === "Scanning"
-                                  ? "Defender Scanning..."
-                                  : scanBadgeState === "Clean"
-                                    ? "Defender Clean"
-                                    : scanBadgeState === "ThreatDetected"
-                                      ? `Threat: ${scanResult?.threatType ?? "Malware"}`
-                                      : scanBadgeState === "ScanUnavailable"
-                                        ? "Defender Unavailable"
-                                        : "Scan Error"}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {scanResult?.status === "ThreatDetected" && (
-                          <div className="mt-2.5 rounded-lg border border-[#c95b42]/50 bg-vinyl/85 px-2.5 py-2 text-[11px] text-[#ffd8cf]">
-                            <p className="font-semibold">
-                              {scanResult.threatName ?? "Detected Threat"} (
-                              {scanResult.threatType ?? "Malware"})
-                            </p>
-                            {scanResult.affectedPaths.length > 0 && (
-                              <p className="mt-0.5 truncate font-mono text-curtain/90">
-                                {scanResult.affectedPaths.join(", ")}
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        <div className="mt-3 flex items-center justify-between border-t border-patina/40 pt-2.5 text-[11px] text-[#9cb2af]">
-                          <span>
-                            {formatBytes(drive.freeBytes)} free
-                            {drive.vaultExists && drive.vaultSizeBytes
-                              ? ` · Vault ${formatBytes(drive.vaultSizeBytes)}`
-                              : ""}
-                            {drive.isReadOnly ? " · Read-Only" : ""}
-                          </span>
-
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void handleScanDrive(drive.driveLetter)}
-                              disabled={isScanning}
-                              className="inline-flex items-center gap-1 rounded-md border border-patina bg-olive/90 px-2 py-0.5 text-[11px] font-medium text-[#f5ede2] transition hover:border-curtain/60 hover:text-curtain disabled:opacity-50"
-                            >
-                              <ScanSearch className="h-3 w-3" />
-                              <span>
-                                {isScanning ? "Scanning" : scanResult ? "Re-scan" : "Scan"}
-                              </span>
-                            </button>
-
-                            {drive.vaultExists && (
+                            <div className="flex items-start justify-between gap-2.5">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setSelectedDrive(drive.driveLetter);
-                                  setActiveTab("unlock");
-                                }}
-                                className="inline-flex items-center gap-1 rounded-md border border-curtain/40 bg-mahogany/55 px-2 py-0.5 text-[11px] font-medium text-curtain transition hover:bg-mahogany"
+                                onClick={() => setSelectedDrive(drive.driveLetter)}
+                                className="flex-1 text-left"
                               >
-                                <Unlock className="h-3 w-3" />
-                                <span>Unlock</span>
+                                <div className="flex items-center gap-2">
+                                  <span className="rounded-md border border-curtain/30 bg-mahogany/55 px-2 py-0.5 font-mono text-xs font-semibold text-curtain">
+                                    {drive.driveLetter}
+                                  </span>
+                                  <span className="text-sm font-medium text-[#fff5ea]">
+                                    {drive.volumeLabel}
+                                  </span>
+                                </div>
+                                <p className="mt-1 text-xs text-[#b7c7c5]">
+                                  {drive.model ?? "USB Storage Volume"} · {drive.fileSystem} ·{" "}
+                                  {formatBytes(drive.totalBytes)}
+                                </p>
                               </button>
+
+                              <div className="flex flex-col items-end gap-1">
+                                <span
+                                  className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${getVaultBadgeClasses(
+                                    drive,
+                                  )}`}
+                                >
+                                  {drive.vaultStatus}
+                                </span>
+
+                                {scanBadgeState && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${getScanBadgeClasses(
+                                      scanBadgeState,
+                                    )}`}
+                                    title={scanResult?.message}
+                                  >
+                                    {isScanning && <RefreshCw className="h-3 w-3 animate-spin" />}
+                                    {scanBadgeState === "Scanning"
+                                      ? "Defender Scanning..."
+                                      : scanBadgeState === "Clean"
+                                        ? "Defender Clean"
+                                        : scanBadgeState === "ThreatDetected"
+                                          ? `Threat: ${scanResult?.threatType ?? "Malware"}`
+                                          : scanBadgeState === "ScanUnavailable"
+                                            ? "Defender Unavailable"
+                                            : "Scan Error"}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {scanResult?.status === "ThreatDetected" && (
+                              <div className="mt-2 rounded-lg border border-[#c95b42]/50 bg-vinyl/85 px-2.5 py-1.5 text-[11px] text-[#ffd8cf]">
+                                <p className="font-semibold">
+                                  {scanResult.threatName ?? "Detected Threat"} (
+                                  {scanResult.threatType ?? "Malware"})
+                                </p>
+                                {scanResult.affectedPaths.length > 0 && (
+                                  <p className="mt-0.5 truncate font-mono text-curtain/90">
+                                    {scanResult.affectedPaths.join(", ")}
+                                  </p>
+                                )}
+                              </div>
                             )}
-                          </div>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
 
-            {/* Right Column: VeraCrypt Vault & PIN Manager */}
-            <section className="flex h-full flex-col gap-4 rounded-2xl border border-patina/70 bg-olive/92 p-5 shadow-2xl shadow-vinyl/70 md:col-span-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-patina/50 pb-3">
-                <div className="flex items-center gap-2">
-                  <KeyRound className="h-4 w-4 text-curtain" />
-                  <h2 className="text-sm font-semibold text-[#fff5ea]">VeraCrypt Vault Manager</h2>
-                </div>
+                            <div className="mt-2.5 flex items-center justify-between border-t border-patina/40 pt-2 text-[11px] text-[#9cb2af]">
+                              <span>
+                                {formatBytes(drive.freeBytes)} free
+                                {drive.vaultExists && drive.vaultSizeBytes
+                                  ? ` · Vault ${formatBytes(drive.vaultSizeBytes)}`
+                                  : ""}
+                                {drive.isReadOnly ? " · Read-Only" : ""}
+                              </span>
 
-                <div className="inline-flex rounded-lg border border-patina/70 bg-vinyl/90 p-0.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("create")}
-                    className={`rounded-md px-2.5 py-1 font-medium transition ${
-                      activeTab === "create"
-                        ? "bg-curtain text-vinyl"
-                        : "text-[#b7c7c5] hover:text-curtain"
-                    }`}
-                  >
-                    Create Vault
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("unlock")}
-                    className={`rounded-md px-2.5 py-1 font-medium transition ${
-                      activeTab === "unlock"
-                        ? "bg-curtain text-vinyl"
-                        : "text-[#b7c7c5] hover:text-curtain"
-                    }`}
-                  >
-                    Unlock
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("lock")}
-                    className={`rounded-md px-2.5 py-1 font-medium transition ${
-                      activeTab === "lock"
-                        ? "bg-curtain text-vinyl"
-                        : "text-[#b7c7c5] hover:text-curtain"
-                    }`}
-                  >
-                    Lock
-                  </button>
-                </div>
-              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleScanDrive(drive.driveLetter)}
+                                  disabled={isScanning}
+                                  className="inline-flex items-center gap-1 rounded-md border border-patina bg-olive/90 px-2 py-0.5 text-[11px] font-medium text-[#f5ede2] transition hover:border-curtain/60 hover:text-curtain disabled:opacity-50"
+                                >
+                                  <ScanSearch className="h-3 w-3" />
+                                  <span>
+                                    {isScanning ? "Scanning" : scanResult ? "Re-scan" : "Scan"}
+                                  </span>
+                                </button>
 
-              {activeTab === "create" && (
-                <form
-                  onSubmit={(e) => void handleCreateVault(e)}
-                  className="flex flex-1 flex-col justify-between gap-4"
-                >
-                  <div className="flex flex-col gap-3.5">
-                    <div>
-                      <label
-                        htmlFor="create-target-drive"
-                        className="mb-1.5 block text-xs font-medium text-[#e4d9cb]"
-                      >
-                        Target USB Drive
-                      </label>
-                      <select
-                        id="create-target-drive"
-                        value={selectedDrive}
-                        onChange={(e) => setSelectedDrive(e.target.value)}
-                        disabled={drives.length === 0}
-                        className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2 text-sm text-[#f5ede2] outline-none transition focus:border-curtain disabled:opacity-50"
-                      >
-                        {drives.length === 0 ? (
-                          <option value="">No USB drive available</option>
-                        ) : (
-                          drives.map((drive) => (
-                            <option key={drive.driveLetter} value={drive.driveLetter}>
-                              {drive.driveLetter} — {drive.volumeLabel} (
-                              {formatBytes(drive.freeBytes)} free)
-                            </option>
-                          ))
-                        )}
-                      </select>
-                      {activeDriveInfo && (
-                        <p className="mt-1 text-[11px] text-[#9cb2af]">
-                          Container path:{" "}
-                          <span className="font-mono text-curtain">
-                            {activeDriveInfo.vaultPath}
-                          </span>
-                          {activeDriveInfo.vaultExists ? " (exists — /force will replace)" : ""}
-                        </p>
-                      )}
-                    </div>
+                                {drive.vaultExists && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedDrive(drive.driveLetter);
+                                      setActiveTab("unlock");
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-md border border-curtain/40 bg-mahogany/55 px-2 py-0.5 text-[11px] font-medium text-curtain transition hover:bg-mahogany"
+                                  >
+                                    <Unlock className="h-3 w-3" />
+                                    <span>Unlock</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label
-                          htmlFor="container-size"
-                          className="mb-1.5 block text-xs font-medium text-[#e4d9cb]"
-                        >
-                          Vault Size
-                        </label>
-                        <select
-                          id="container-size"
-                          value={containerSize}
-                          onChange={(e) => setContainerSize(e.target.value)}
-                          className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2 text-sm text-[#f5ede2] outline-none transition focus:border-curtain"
-                        >
-                          {CONTAINER_SIZES.map((size) => (
-                            <option key={size} value={size}>
-                              {size}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="container-fs"
-                          className="mb-1.5 block text-xs font-medium text-[#e4d9cb]"
-                        >
-                          Inner Filesystem
-                        </label>
-                        <select
-                          id="container-fs"
-                          value={filesystem}
-                          onChange={(e) => setFilesystem(e.target.value)}
-                          className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2 text-sm text-[#f5ede2] outline-none transition focus:border-curtain"
-                        >
-                          {CONTAINER_FILESYSTEMS.map((fs) => (
-                            <option key={fs} value={fs}>
-                              {fs}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="pin-input"
-                        className="mb-1.5 block text-xs font-medium text-[#e4d9cb]"
-                      >
-                        Vault PIN / Passphrase
-                      </label>
-                      <div className="relative">
-                        <input
-                          id="pin-input"
-                          type={showPin ? "text" : "password"}
-                          value={pin}
-                          onChange={(e) => setPin(e.target.value)}
-                          placeholder="Enter 6–64 character PIN"
-                          autoComplete="new-password"
-                          className="w-full rounded-xl border border-patina/80 bg-vinyl/90 py-2 pr-10 pl-3.5 text-sm text-[#f5ede2] placeholder:text-[#708887] outline-none transition focus:border-curtain"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPin((prev) => !prev)}
-                          aria-label={showPin ? "Hide PIN" : "Show PIN"}
-                          className="absolute inset-y-0 right-2.5 flex items-center text-[#9cb2af] hover:text-curtain"
-                        >
-                          {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="confirm-pin-input"
-                        className="mb-1.5 block text-xs font-medium text-[#e4d9cb]"
-                      >
-                        Confirm PIN / Passphrase
-                      </label>
-                      <input
-                        id="confirm-pin-input"
-                        type={showPin ? "text" : "password"}
-                        value={confirmPin}
-                        onChange={(e) => setConfirmPin(e.target.value)}
-                        placeholder="Re-enter PIN to confirm"
-                        autoComplete="new-password"
-                        className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3.5 py-2 text-sm text-[#f5ede2] placeholder:text-[#708887] outline-none transition focus:border-curtain"
-                      />
-                    </div>
-
-                    <div className="rounded-xl border border-patina/60 bg-vinyl/70 p-3 text-xs">
-                      <ul className="space-y-1 text-[#b7c7c5]">
-                        <li className="flex items-center gap-2">
-                          <span
-                            className={`h-2 w-2 rounded-full ${
-                              createChecks.vcReady ? "bg-curtain" : "bg-patina/60"
-                            }`}
-                          />
-                          <span>VeraCrypt installed (AES + SHA-512)</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <span
-                            className={`h-2 w-2 rounded-full ${
-                              createChecks.hasDrive ? "bg-curtain" : "bg-patina/60"
-                            }`}
-                          />
-                          <span>Removable USB drive selected</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <span
-                            className={`h-2 w-2 rounded-full ${
-                              createChecks.lengthValid ? "bg-curtain" : "bg-patina/60"
-                            }`}
-                          />
-                          <span>6 to 64 characters (no control characters)</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <span
-                            className={`h-2 w-2 rounded-full ${
-                              createChecks.matches ? "bg-curtain" : "bg-patina/60"
-                            }`}
-                          />
-                          <span>PIN and confirmation match</span>
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={!createChecks.canSubmit}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-curtain px-4 py-2.5 text-sm font-semibold text-vinyl transition hover:bg-[#ffd4a6] disabled:cursor-not-allowed disabled:bg-patina/40 disabled:text-[#869b99]"
-                  >
-                    <FolderLock className="h-4 w-4" />
-                    <span>{submitting ? "Creating Vault..." : "Create Encrypted Vault"}</span>
-                  </button>
-                </form>
-              )}
-
-              {activeTab === "unlock" && (
-                <form
-                  onSubmit={(e) => void handleUnlockVault(e)}
-                  className="flex flex-1 flex-col justify-between gap-4"
-                >
-                  <div className="flex flex-col gap-4">
-                    <div>
-                      <label
-                        htmlFor="unlock-target-drive"
-                        className="mb-1.5 block text-xs font-medium text-[#e4d9cb]"
-                      >
-                        USB Drive Containing Vault
-                      </label>
-                      <select
-                        id="unlock-target-drive"
-                        value={selectedDrive}
-                        onChange={(e) => setSelectedDrive(e.target.value)}
-                        disabled={drives.length === 0}
-                        className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2.5 text-sm text-[#f5ede2] outline-none transition focus:border-curtain disabled:opacity-50"
-                      >
-                        {drives.length === 0 ? (
-                          <option value="">No USB drive available</option>
-                        ) : (
-                          drives.map((drive) => (
-                            <option key={drive.driveLetter} value={drive.driveLetter}>
-                              {drive.driveLetter} — {drive.volumeLabel} ({drive.vaultStatus})
-                            </option>
-                          ))
-                        )}
-                      </select>
-                      {activeDriveInfo && (
-                        <p className="mt-1.5 text-xs text-[#9cb2af]">
-                          Vault:{" "}
-                          <span className="font-mono text-curtain">
-                            {activeDriveInfo.vaultPath}
-                          </span>
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="mount-letter"
-                        className="mb-1.5 block text-xs font-medium text-[#e4d9cb]"
-                      >
-                        Mount As Drive Letter
-                      </label>
-                      <select
-                        id="mount-letter"
-                        value={mountLetter}
-                        onChange={(e) => setMountLetter(e.target.value)}
-                        disabled={mountLetters.availableLetters.length === 0}
-                        className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2.5 text-sm text-[#f5ede2] outline-none transition focus:border-curtain disabled:opacity-50"
-                      >
-                        {mountLetters.availableLetters.length === 0 ? (
-                          <option value="">No free drive letters</option>
-                        ) : (
-                          mountLetters.availableLetters.map((letter) => (
-                            <option key={letter} value={letter}>
-                              {letter}
-                            </option>
-                          ))
-                        )}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="unlock-pin-input"
-                        className="mb-1.5 block text-xs font-medium text-[#e4d9cb]"
-                      >
-                        Vault PIN / Passphrase
-                      </label>
-                      <div className="relative">
-                        <input
-                          id="unlock-pin-input"
-                          type={showPin ? "text" : "password"}
-                          value={unlockPin}
-                          onChange={(e) => setUnlockPin(e.target.value)}
-                          placeholder="Enter vault PIN to unlock & mount"
-                          autoComplete="current-password"
-                          className="w-full rounded-xl border border-patina/80 bg-vinyl/90 py-2.5 pr-10 pl-3.5 text-sm text-[#f5ede2] placeholder:text-[#708887] outline-none transition focus:border-curtain"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPin((prev) => !prev)}
-                          aria-label={showPin ? "Hide PIN" : "Show PIN"}
-                          className="absolute inset-y-0 right-2.5 flex items-center text-[#9cb2af] hover:text-curtain"
-                        >
-                          {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={
-                      submitting ||
-                      !(veraCrypt?.installed ?? false) ||
-                      !activeDriveInfo?.vaultExists ||
-                      !mountLetter ||
-                      unlockPin.length === 0
-                    }
-                    className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-curtain px-4 py-2.5 text-sm font-semibold text-vinyl transition hover:bg-[#ffd4a6] disabled:cursor-not-allowed disabled:bg-patina/40 disabled:text-[#869b99]"
-                  >
-                    <Unlock className="h-4 w-4" />
-                    <span>{submitting ? "Mounting..." : `Unlock & Mount as ${mountLetter}`}</span>
-                  </button>
-                </form>
-              )}
-
-              {activeTab === "lock" && (
-                <div className="flex flex-1 flex-col justify-between gap-4">
-                  <div>
-                    <label
-                      htmlFor="dismount-letter"
-                      className="mb-1.5 block text-xs font-medium text-[#e4d9cb]"
-                    >
-                      Mounted Drive Letter to Lock / Dismount
-                    </label>
-                    <select
-                      id="dismount-letter"
-                      value={dismountLetter}
-                      onChange={(e) => setDismountLetter(e.target.value)}
-                      className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2.5 text-sm text-[#f5ede2] outline-none transition focus:border-curtain"
-                    >
-                      {mountLetters.mountedLetters.length === 0 ? (
-                        <option value="">No active mounted drive letters detected</option>
-                      ) : (
-                        mountLetters.mountedLetters.map((letter) => (
-                          <option key={letter} value={letter}>
-                            {letter}
-                          </option>
-                        ))
-                      )}
-                    </select>
-                    <p className="mt-1.5 text-xs text-[#9cb2af]">
-                      Runs <span className="font-mono text-curtain">VeraCrypt.exe /q /d</span> and
-                      falls back to <span className="font-mono text-curtain">/f</span> if files are
-                      open.
+                    <p className="border-t border-patina/40 pt-2 text-[11px] text-[#9cb2af]">
+                      System drive (<span className="font-mono text-curtain">C:</span>) is excluded
+                      from all vault creation and dismount operations.
                     </p>
                   </div>
+                )}
+              </section>
 
-                  <button
-                    type="button"
-                    onClick={() => void handleLockVolume(dismountLetter)}
-                    disabled={submitting || !(veraCrypt?.installed ?? false) || !dismountLetter}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-mahogany px-4 py-2.5 text-sm font-semibold text-curtain transition hover:bg-[#864c31] disabled:cursor-not-allowed disabled:bg-patina/40 disabled:text-[#869b99]"
-                  >
-                    <Lock className="h-4 w-4" />
-                    <span>
-                      {submitting
-                        ? "Dismounting..."
-                        : dismountLetter
-                          ? `Lock & Dismount ${dismountLetter}`
-                          : "Select Mounted Drive"}
-                    </span>
-                  </button>
+              {/* Right Column: VeraCrypt Vault & PIN Manager */}
+              <section className="flex h-full flex-col gap-3.5 rounded-2xl border border-patina/75 bg-olive/88 p-5 shadow-2xl shadow-vinyl/70 md:col-span-6">
+                <div className="flex min-h-[42px] flex-wrap items-center justify-between gap-2 border-b border-patina/50 pb-3">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="h-4 w-4 text-curtain" />
+                    <h3 className="text-sm font-semibold text-[#fff5ea]">VeraCrypt Vault Manager</h3>
+                  </div>
+
+                  <div className="inline-flex rounded-lg border border-patina/70 bg-vinyl/90 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("create")}
+                      className={`rounded-md px-2.5 py-1 font-medium transition ${
+                        activeTab === "create"
+                          ? "bg-curtain text-vinyl"
+                          : "text-[#b7c7c5] hover:text-curtain"
+                      }`}
+                    >
+                      Create Vault
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("unlock")}
+                      className={`rounded-md px-2.5 py-1 font-medium transition ${
+                        activeTab === "unlock"
+                          ? "bg-curtain text-vinyl"
+                          : "text-[#b7c7c5] hover:text-curtain"
+                      }`}
+                    >
+                      Unlock
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("lock")}
+                      className={`rounded-md px-2.5 py-1 font-medium transition ${
+                        activeTab === "lock"
+                          ? "bg-curtain text-vinyl"
+                          : "text-[#b7c7c5] hover:text-curtain"
+                      }`}
+                    >
+                      Lock
+                    </button>
+                  </div>
                 </div>
-              )}
-            </section>
-          </div>
 
-            {/* Quick section navigation strip */}
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs">
-              <button
-                type="button"
-                onClick={() => scrollToSection("features")}
-                className="rounded-full border border-patina/60 bg-olive/70 px-3.5 py-1.5 text-[#c7d5d3] transition hover:border-curtain/60 hover:text-curtain"
-              >
-                Features
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection("how-to-use")}
-                className="rounded-full border border-patina/60 bg-olive/70 px-3.5 py-1.5 text-[#c7d5d3] transition hover:border-curtain/60 hover:text-curtain"
-              >
-                How to Use
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection("about")}
-                className="rounded-full border border-patina/60 bg-olive/70 px-3.5 py-1.5 text-[#c7d5d3] transition hover:border-curtain/60 hover:text-curtain"
-              >
-                AAA isolutions
-              </button>
+                {activeTab === "create" && (
+                  <form
+                    onSubmit={(e) => void handleCreateVault(e)}
+                    className="flex flex-1 flex-col justify-between gap-3"
+                  >
+                    <div className="flex flex-col gap-3">
+                      <div>
+                        <label
+                          htmlFor="create-target-drive"
+                          className="mb-1 block text-xs font-medium text-[#e4d9cb]"
+                        >
+                          Target USB Drive
+                        </label>
+                        <select
+                          id="create-target-drive"
+                          value={selectedDrive}
+                          onChange={(e) => setSelectedDrive(e.target.value)}
+                          disabled={drives.length === 0}
+                          className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2 text-sm text-[#f5ede2] outline-none transition focus:border-curtain disabled:opacity-50"
+                        >
+                          {drives.length === 0 ? (
+                            <option value="">No USB drive available</option>
+                          ) : (
+                            drives.map((drive) => (
+                              <option key={drive.driveLetter} value={drive.driveLetter}>
+                                {drive.driveLetter} — {drive.volumeLabel} (
+                                {formatBytes(drive.freeBytes)} free)
+                              </option>
+                            ))
+                          )}
+                        </select>
+                        {activeDriveInfo && (
+                          <p className="mt-1 text-[11px] text-[#9cb2af]">
+                            Container path:{" "}
+                            <span className="font-mono text-curtain">
+                              {activeDriveInfo.vaultPath}
+                            </span>
+                            {activeDriveInfo.vaultExists ? " (exists — /force will replace)" : ""}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label
+                            htmlFor="container-size"
+                            className="mb-1 block text-xs font-medium text-[#e4d9cb]"
+                          >
+                            Vault Size
+                          </label>
+                          <select
+                            id="container-size"
+                            value={containerSize}
+                            onChange={(e) => setContainerSize(e.target.value)}
+                            className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2 text-sm text-[#f5ede2] outline-none transition focus:border-curtain"
+                          >
+                            {CONTAINER_SIZES.map((size) => (
+                              <option key={size} value={size}>
+                                {size}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="container-fs"
+                            className="mb-1 block text-xs font-medium text-[#e4d9cb]"
+                          >
+                            Inner Filesystem
+                          </label>
+                          <select
+                            id="container-fs"
+                            value={filesystem}
+                            onChange={(e) => setFilesystem(e.target.value)}
+                            className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2 text-sm text-[#f5ede2] outline-none transition focus:border-curtain"
+                          >
+                            {CONTAINER_FILESYSTEMS.map((fs) => (
+                              <option key={fs} value={fs}>
+                                {fs}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="pin-input"
+                            className="mb-1 block text-xs font-medium text-[#e4d9cb]"
+                          >
+                            Vault PIN / Passphrase
+                          </label>
+                          <div className="relative">
+                            <input
+                              id="pin-input"
+                              type={showPin ? "text" : "password"}
+                              value={pin}
+                              onChange={(e) => setPin(e.target.value)}
+                              placeholder="6–64 character PIN"
+                              autoComplete="new-password"
+                              className="w-full rounded-xl border border-patina/80 bg-vinyl/90 py-2 pr-9 pl-3 text-sm text-[#f5ede2] placeholder:text-[#708887] outline-none transition focus:border-curtain"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPin((prev) => !prev)}
+                              aria-label={showPin ? "Hide PIN" : "Show PIN"}
+                              className="absolute inset-y-0 right-2.5 flex items-center text-[#9cb2af] hover:text-curtain"
+                            >
+                              {showPin ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="confirm-pin-input"
+                            className="mb-1 block text-xs font-medium text-[#e4d9cb]"
+                          >
+                            Confirm PIN / Passphrase
+                          </label>
+                          <input
+                            id="confirm-pin-input"
+                            type={showPin ? "text" : "password"}
+                            value={confirmPin}
+                            onChange={(e) => setConfirmPin(e.target.value)}
+                            placeholder="Re-enter PIN"
+                            autoComplete="new-password"
+                            className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2 text-sm text-[#f5ede2] placeholder:text-[#708887] outline-none transition focus:border-curtain"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-patina/60 bg-vinyl/70 px-3.5 py-2.5 text-[11px]">
+                        <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[#b7c7c5]">
+                          <li className="flex items-center gap-1.5">
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                createChecks.vcReady ? "bg-curtain" : "bg-patina/60"
+                              }`}
+                            />
+                            <span className="truncate">VeraCrypt (AES + SHA-512)</span>
+                          </li>
+                          <li className="flex items-center gap-1.5">
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                createChecks.hasDrive ? "bg-curtain" : "bg-patina/60"
+                              }`}
+                            />
+                            <span className="truncate">USB drive selected</span>
+                          </li>
+                          <li className="flex items-center gap-1.5">
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                createChecks.lengthValid ? "bg-curtain" : "bg-patina/60"
+                              }`}
+                            />
+                            <span className="truncate">6–64 chars (no control)</span>
+                          </li>
+                          <li className="flex items-center gap-1.5">
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                createChecks.matches ? "bg-curtain" : "bg-patina/60"
+                              }`}
+                            />
+                            <span className="truncate">PIN confirmation matches</span>
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={!createChecks.canSubmit}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-curtain px-4 py-2.5 text-sm font-semibold text-vinyl transition hover:bg-[#ffd4a6] disabled:cursor-not-allowed disabled:bg-patina/40 disabled:text-[#869b99]"
+                    >
+                      <FolderLock className="h-4 w-4" />
+                      <span>{submitting ? "Creating Vault..." : "Create Encrypted Vault"}</span>
+                    </button>
+                  </form>
+                )}
+
+                {activeTab === "unlock" && (
+                  <form
+                    onSubmit={(e) => void handleUnlockVault(e)}
+                    className="flex flex-1 flex-col justify-between gap-3"
+                  >
+                    <div className="flex flex-col gap-3">
+                      <div>
+                        <label
+                          htmlFor="unlock-target-drive"
+                          className="mb-1 block text-xs font-medium text-[#e4d9cb]"
+                        >
+                          USB Drive Containing Vault
+                        </label>
+                        <select
+                          id="unlock-target-drive"
+                          value={selectedDrive}
+                          onChange={(e) => setSelectedDrive(e.target.value)}
+                          disabled={drives.length === 0}
+                          className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2 text-sm text-[#f5ede2] outline-none transition focus:border-curtain disabled:opacity-50"
+                        >
+                          {drives.length === 0 ? (
+                            <option value="">No USB drive available</option>
+                          ) : (
+                            drives.map((drive) => (
+                              <option key={drive.driveLetter} value={drive.driveLetter}>
+                                {drive.driveLetter} — {drive.volumeLabel} ({drive.vaultStatus})
+                              </option>
+                            ))
+                          )}
+                        </select>
+                        {activeDriveInfo && (
+                          <p className="mt-1 text-[11px] text-[#9cb2af]">
+                            Vault:{" "}
+                            <span className="font-mono text-curtain">
+                              {activeDriveInfo.vaultPath}
+                            </span>
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="mount-letter"
+                            className="mb-1 block text-xs font-medium text-[#e4d9cb]"
+                          >
+                            Mount As Drive Letter
+                          </label>
+                          <select
+                            id="mount-letter"
+                            value={mountLetter}
+                            onChange={(e) => setMountLetter(e.target.value)}
+                            disabled={mountLetters.availableLetters.length === 0}
+                            className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2 text-sm text-[#f5ede2] outline-none transition focus:border-curtain disabled:opacity-50"
+                          >
+                            {mountLetters.availableLetters.length === 0 ? (
+                              <option value="">No free drive letters</option>
+                            ) : (
+                              mountLetters.availableLetters.map((letter) => (
+                                <option key={letter} value={letter}>
+                                  {letter}
+                                </option>
+                              ))
+                            )}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="unlock-pin-input"
+                            className="mb-1 block text-xs font-medium text-[#e4d9cb]"
+                          >
+                            Vault PIN / Passphrase
+                          </label>
+                          <div className="relative">
+                            <input
+                              id="unlock-pin-input"
+                              type={showPin ? "text" : "password"}
+                              value={unlockPin}
+                              onChange={(e) => setUnlockPin(e.target.value)}
+                              placeholder="Enter vault PIN"
+                              autoComplete="current-password"
+                              className="w-full rounded-xl border border-patina/80 bg-vinyl/90 py-2 pr-9 pl-3 text-sm text-[#f5ede2] placeholder:text-[#708887] outline-none transition focus:border-curtain"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPin((prev) => !prev)}
+                              aria-label={showPin ? "Hide PIN" : "Show PIN"}
+                              className="absolute inset-y-0 right-2.5 flex items-center text-[#9cb2af] hover:text-curtain"
+                            >
+                              {showPin ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-patina/55 bg-vinyl/60 px-3.5 py-2.5 text-xs text-[#b7c7c5]">
+                        Mounts the encrypted{" "}
+                        <span className="font-mono text-curtain">USBGuardVault.hc</span> container
+                        cleanly into Windows File Explorer under{" "}
+                        <span className="font-mono text-curtain">{mountLetter || "Z:"}</span>.
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={
+                        submitting ||
+                        !(veraCrypt?.installed ?? false) ||
+                        !activeDriveInfo?.vaultExists ||
+                        !mountLetter ||
+                        unlockPin.length === 0
+                      }
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-curtain px-4 py-2.5 text-sm font-semibold text-vinyl transition hover:bg-[#ffd4a6] disabled:cursor-not-allowed disabled:bg-patina/40 disabled:text-[#869b99]"
+                    >
+                      <Unlock className="h-4 w-4" />
+                      <span>{submitting ? "Mounting..." : `Unlock & Mount as ${mountLetter}`}</span>
+                    </button>
+                  </form>
+                )}
+
+                {activeTab === "lock" && (
+                  <div className="flex flex-1 flex-col justify-between gap-3">
+                    <div className="flex flex-col gap-3">
+                      <div>
+                        <label
+                          htmlFor="dismount-letter"
+                          className="mb-1 block text-xs font-medium text-[#e4d9cb]"
+                        >
+                          Mounted Drive Letter to Lock / Dismount
+                        </label>
+                        <select
+                          id="dismount-letter"
+                          value={dismountLetter}
+                          onChange={(e) => setDismountLetter(e.target.value)}
+                          className="w-full rounded-xl border border-patina/80 bg-vinyl/90 px-3 py-2 text-sm text-[#f5ede2] outline-none transition focus:border-curtain"
+                        >
+                          {mountLetters.mountedLetters.length === 0 ? (
+                            <option value="">No active mounted drive letters detected</option>
+                          ) : (
+                            mountLetters.mountedLetters.map((letter) => (
+                              <option key={letter} value={letter}>
+                                {letter}
+                              </option>
+                            ))
+                          )}
+                        </select>
+                        <p className="mt-1.5 text-xs text-[#9cb2af]">
+                          Runs <span className="font-mono text-curtain">VeraCrypt.exe /q /d</span> and
+                          falls back to <span className="font-mono text-curtain">/f</span> if files are
+                          open.
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-patina/55 bg-vinyl/60 px-3.5 py-2.5 text-xs text-[#b7c7c5]">
+                        Always lock and dismount your mounted vault drive before physically unplugging
+                        the USB flash drive from Windows.
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleLockVolume(dismountLetter)}
+                      disabled={submitting || !(veraCrypt?.installed ?? false) || !dismountLetter}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-mahogany px-4 py-2.5 text-sm font-semibold text-curtain transition hover:bg-[#864c31] disabled:cursor-not-allowed disabled:bg-patina/40 disabled:text-[#869b99]"
+                    >
+                      <Lock className="h-4 w-4" />
+                      <span>
+                        {submitting
+                          ? "Dismounting..."
+                          : dismountLetter
+                            ? `Lock & Dismount ${dismountLetter}`
+                            : "Select Mounted Drive"}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </section>
             </div>
           </div>
 
+          {/* Minimal Scroll Indicator Strip */}
+          <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs">
+            <button
+              type="button"
+              onClick={() => scrollToSection("features")}
+              className="inline-flex items-center gap-1.5 rounded-full border border-patina/60 bg-olive/80 px-4 py-1.5 text-[#c7d5d3] transition hover:border-curtain/70 hover:text-curtain"
+            >
+              <ChevronDown className="h-3.5 w-3.5 text-curtain" />
+              <span>Explore Features</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection("how-to-use")}
+              className="rounded-full border border-patina/60 bg-olive/80 px-4 py-1.5 text-[#c7d5d3] transition hover:border-curtain/70 hover:text-curtain"
+            >
+              How to Use
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection("about")}
+              className="rounded-full border border-patina/60 bg-olive/80 px-4 py-1.5 text-[#c7d5d3] transition hover:border-curtain/70 hover:text-curtain"
+            >
+              AAA isolutions
+            </button>
+          </div>
+        </section>
+
+        {/* Below-the-Fold Pages: Features, How to Use, About */}
+        <div className="flex flex-col gap-12 pt-6 pb-10">
           {/* Page 2: Features */}
           <section
             id="features"
@@ -1639,6 +1778,7 @@ export function App() {
             </footer>
           </section>
         </div>
+      </div>
     </div>
   );
 }
