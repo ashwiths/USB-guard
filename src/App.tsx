@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import bgUsbGuard from "./assets/bg-usb-guard.jpg";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -431,10 +432,14 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <div className="mx-auto flex max-w-5xl flex-col gap-5 px-6 py-6">
-        {/* Header */}
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+    <div
+      className="min-h-screen w-full overflow-x-hidden bg-slate-950 bg-cover bg-center bg-fixed text-slate-100"
+      style={{ backgroundImage: `url(${bgUsbGuard})` }}
+    >
+      <div className="min-h-screen w-full bg-gradient-to-br from-slate-950/75 via-slate-950/65 to-slate-950/85 backdrop-blur-[1px]">
+        <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col justify-center gap-5 px-6 py-6">
+          {/* Header */}
+          <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-700/50 bg-slate-900/75 px-5 py-4 shadow-xl shadow-slate-950/50 backdrop-blur-md">
           <div className="flex items-center gap-3.5">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-400">
               <Usb className="h-5 w-5" />
@@ -610,9 +615,9 @@ export function App() {
         )}
 
         {/* Main Grid */}
-        <div className="grid gap-6 md:grid-cols-12">
+        <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-12">
           {/* Left Column: Connected USB Drives */}
-          <section className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-5 md:col-span-6">
+          <section className="flex h-full flex-col gap-4 rounded-2xl border border-slate-700/50 bg-slate-900/75 p-5 shadow-2xl shadow-slate-950/50 backdrop-blur-md md:col-span-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <HardDrive className="h-4 w-4 text-sky-400" />
@@ -764,7 +769,7 @@ export function App() {
           </section>
 
           {/* Right Column: VeraCrypt Vault & PIN Manager */}
-          <section className="flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5 md:col-span-6">
+          <section className="flex h-full flex-col gap-4 rounded-2xl border border-slate-700/50 bg-slate-900/75 p-5 shadow-2xl shadow-slate-950/50 backdrop-blur-md md:col-span-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <KeyRound className="h-4 w-4 text-sky-400" />
@@ -809,7 +814,11 @@ export function App() {
             </div>
 
             {activeTab === "create" && (
-              <form onSubmit={(e) => void handleCreateVault(e)} className="flex flex-col gap-3.5">
+              <form
+                onSubmit={(e) => void handleCreateVault(e)}
+                className="flex flex-1 flex-col justify-between gap-4"
+              >
+                <div className="flex flex-col gap-3.5">
                 <div>
                   <label
                     htmlFor="create-target-drive"
@@ -971,6 +980,8 @@ export function App() {
                   </ul>
                 </div>
 
+                </div>
+
                 <button
                   type="submit"
                   disabled={!createChecks.canSubmit}
@@ -983,7 +994,11 @@ export function App() {
             )}
 
             {activeTab === "unlock" && (
-              <form onSubmit={(e) => void handleUnlockVault(e)} className="flex flex-col gap-4">
+              <form
+                onSubmit={(e) => void handleUnlockVault(e)}
+                className="flex flex-1 flex-col justify-between gap-4"
+              >
+                <div className="flex flex-col gap-4">
                 <div>
                   <label
                     htmlFor="unlock-target-drive"
@@ -1070,6 +1085,8 @@ export function App() {
                   </div>
                 </div>
 
+                </div>
+
                 <button
                   type="submit"
                   disabled={
@@ -1088,7 +1105,7 @@ export function App() {
             )}
 
             {activeTab === "lock" && (
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-1 flex-col justify-between gap-4">
                 <div>
                   <label
                     htmlFor="dismount-letter"
@@ -1137,6 +1154,7 @@ export function App() {
               </div>
             )}
           </section>
+        </div>
         </div>
       </div>
     </div>
