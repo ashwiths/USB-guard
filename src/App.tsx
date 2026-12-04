@@ -1,11 +1,17 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import bgUsbGuard from "./assets/bg-usb-guard.jpg";
 import logoUsbGuard from "./assets/logo-usb-guard.png";
 import {
   AlertTriangle,
+  ArrowUp,
+  ArrowUpRight,
+  BookOpen,
+  Check,
   CheckCircle2,
+  Cpu,
   Eye,
   EyeOff,
   FolderLock,
@@ -17,6 +23,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldX,
+  Sparkles,
   Unlock,
   Usb,
   X,
@@ -471,14 +478,29 @@ export function App() {
     }
   }
 
+  function scrollToSection(sectionId: string) {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  async function handleOpenStudioSite() {
+    try {
+      await openUrl("https://ashil.space");
+    } catch {
+      window.open("https://ashil.space", "_blank", "noopener,noreferrer");
+    }
+  }
+
   if (showSplash) {
     return (
-      <div
-        className="min-h-screen w-full overflow-hidden bg-vinyl bg-cover bg-center bg-fixed text-[#f5ede2]"
-        style={{ backgroundImage: `url(${bgUsbGuard})` }}
-      >
-        <div className="flex min-h-screen w-full items-center justify-center bg-gradient-to-br from-vinyl/85 via-vinyl/75 to-olive/85 px-6 backdrop-blur-[2px]">
-          <div className="flex w-full max-w-md flex-col items-center rounded-3xl border border-patina/75 bg-olive/85 px-8 py-10 text-center shadow-2xl shadow-vinyl/80 backdrop-blur-md">
+      <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-vinyl px-6 text-[#f5ede2]">
+        <div className="pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden">
+          <img src={bgUsbGuard} alt="" className="h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-br from-vinyl/85 via-vinyl/75 to-olive/85" />
+        </div>
+        <div className="flex w-full max-w-md flex-col items-center rounded-3xl border border-patina/75 bg-olive/92 px-8 py-10 text-center shadow-2xl shadow-vinyl/80">
             <div className="relative mb-6 flex items-center justify-center">
               <div className="absolute -inset-3 rounded-3xl bg-curtain/15 blur-xl" />
               <img
@@ -506,20 +528,25 @@ export function App() {
               </div>
             </div>
           </div>
-        </div>
       </div>
     );
   }
 
   return (
-    <div
-      className="min-h-screen w-full overflow-x-hidden bg-vinyl bg-cover bg-center bg-fixed text-[#f5ede2]"
-      style={{ backgroundImage: `url(${bgUsbGuard})` }}
-    >
-      <div className="min-h-screen w-full bg-gradient-to-br from-vinyl/80 via-vinyl/65 to-olive/80 backdrop-blur-[1px]">
-        <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col justify-center gap-5 px-6 py-6">
-          {/* Header */}
-          <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-patina/70 bg-olive/85 px-5 py-4 shadow-xl shadow-vinyl/70 backdrop-blur-md">
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-vinyl text-[#f5ede2]">
+      {/* Fixed GPU-composited background layer prevents scroll repaints in WebView2 */}
+      <div className="pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden">
+        <img src={bgUsbGuard} alt="" className="h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-br from-vinyl/80 via-vinyl/68 to-olive/80" />
+      </div>
+        <div
+          id="home"
+          className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-6 py-8"
+        >
+          {/* Page 1: Active Workspace */}
+          <div className="flex min-h-[calc(100vh-4rem)] flex-col justify-center gap-5">
+            {/* Header */}
+            <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-patina/70 bg-olive/92 px-5 py-4 shadow-xl shadow-vinyl/70">
             <div className="flex items-center gap-3.5">
               <img
                 src={logoUsbGuard}
@@ -596,7 +623,7 @@ export function App() {
             <div
               key={alert.driveLetter}
               role="alert"
-              className="flex flex-col gap-3 rounded-xl border border-[#c95b42]/70 bg-[#4d1c15]/85 px-4 py-3.5 text-sm text-[#ffe3dc] shadow-lg shadow-vinyl/70 backdrop-blur-md"
+              className="flex flex-col gap-3 rounded-xl border border-[#c95b42]/70 bg-[#4d1c15]/92 px-4 py-3.5 text-sm text-[#ffe3dc] shadow-lg shadow-vinyl/70"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
@@ -645,7 +672,7 @@ export function App() {
 
           {/* VeraCrypt Availability Warning */}
           {veraCrypt && !veraCrypt.installed && (
-            <div className="flex items-start gap-3 rounded-xl border border-[#c95b42]/50 bg-mahogany/40 px-4 py-3 text-xs sm:text-sm text-[#ffe6df] backdrop-blur-md">
+            <div className="flex items-start gap-3 rounded-xl border border-[#c95b42]/50 bg-mahogany/55 px-4 py-3 text-xs sm:text-sm text-[#ffe6df]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-curtain" />
               <div>
                 <p className="font-medium text-curtain">VeraCrypt installation required</p>
@@ -656,7 +683,7 @@ export function App() {
 
           {/* Elevation Prompt Banner when running un-elevated */}
           {privilege && !privilege.isElevated && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-curtain/40 bg-mahogany/45 px-4 py-3 text-sm text-[#f9e7d4] backdrop-blur-md">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-curtain/40 bg-mahogany/55 px-4 py-3 text-sm text-[#f9e7d4]">
               <div className="flex items-center gap-2.5">
                 <ShieldAlert className="h-4 w-4 shrink-0 text-curtain" />
                 <p className="text-xs sm:text-sm">
@@ -679,7 +706,7 @@ export function App() {
           {/* Feedback Banner */}
           {feedback && (
             <div
-              className={`flex items-start gap-3 rounded-xl border px-4 py-3 text-sm backdrop-blur-md ${
+              className={`flex items-start gap-3 rounded-xl border px-4 py-3 text-sm ${
                 feedback.kind === "success"
                   ? "border-curtain/45 bg-patina/55 text-[#f7eee2]"
                   : feedback.kind === "error"
@@ -699,7 +726,7 @@ export function App() {
           {/* Main Grid */}
           <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-12">
             {/* Left Column: Connected USB Drives */}
-            <section className="flex h-full flex-col gap-4 rounded-2xl border border-patina/70 bg-olive/85 p-5 shadow-2xl shadow-vinyl/70 backdrop-blur-md md:col-span-6">
+            <section className="flex h-full flex-col gap-4 rounded-2xl border border-patina/70 bg-olive/92 p-5 shadow-2xl shadow-vinyl/70 md:col-span-6">
               <div className="flex items-center justify-between border-b border-patina/50 pb-3">
                 <div className="flex items-center gap-2">
                   <HardDrive className="h-4 w-4 text-curtain" />
@@ -855,7 +882,7 @@ export function App() {
             </section>
 
             {/* Right Column: VeraCrypt Vault & PIN Manager */}
-            <section className="flex h-full flex-col gap-4 rounded-2xl border border-patina/70 bg-olive/85 p-5 shadow-2xl shadow-vinyl/70 backdrop-blur-md md:col-span-6">
+            <section className="flex h-full flex-col gap-4 rounded-2xl border border-patina/70 bg-olive/92 p-5 shadow-2xl shadow-vinyl/70 md:col-span-6">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-patina/50 pb-3">
                 <div className="flex items-center gap-2">
                   <KeyRound className="h-4 w-4 text-curtain" />
@@ -1243,8 +1270,375 @@ export function App() {
               )}
             </section>
           </div>
+
+            {/* Quick section navigation strip */}
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs">
+              <button
+                type="button"
+                onClick={() => scrollToSection("features")}
+                className="rounded-full border border-patina/60 bg-olive/70 px-3.5 py-1.5 text-[#c7d5d3] transition hover:border-curtain/60 hover:text-curtain"
+              >
+                Features
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("how-to-use")}
+                className="rounded-full border border-patina/60 bg-olive/70 px-3.5 py-1.5 text-[#c7d5d3] transition hover:border-curtain/60 hover:text-curtain"
+              >
+                How to Use
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("about")}
+                className="rounded-full border border-patina/60 bg-olive/70 px-3.5 py-1.5 text-[#c7d5d3] transition hover:border-curtain/60 hover:text-curtain"
+              >
+                AAA isolutions
+              </button>
+            </div>
+          </div>
+
+          {/* Page 2: Features */}
+          <section
+            id="features"
+            className="scroll-mt-6 rounded-3xl border border-patina/70 bg-olive/90 p-8 shadow-2xl shadow-vinyl/70"
+          >
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-patina/50 pb-5">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.22em] text-curtain uppercase">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Capabilities</span>
+                </p>
+                <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#fff5ea]">
+                  Features Built Into USB Guard
+                </h2>
+              </div>
+              <p className="max-w-md text-xs leading-relaxed text-[#b7c7c5]">
+                Engineered for Windows 10 &amp; 11 (Home and Pro) combining real-time Defender
+                threat scanning with portable VeraCrypt vault encryption.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <article className="rounded-2xl border border-patina/60 bg-vinyl/75 p-5 transition hover:border-curtain/50">
+                <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-curtain/35 bg-mahogany/45 text-curtain">
+                  <ScanSearch className="h-5 w-5" />
+                </div>
+                <h3 className="text-sm font-semibold text-[#fff5ea]">
+                  Automatic USB Insertion Scan
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#b7c7c5]">
+                  Background hardware monitor detects newly connected removable USB drives and
+                  automatically scans them via Windows Defender (MpCmdRun.exe) without freezing the
+                  UI.
+                </p>
+              </article>
+
+              <article className="rounded-2xl border border-patina/60 bg-vinyl/75 p-5 transition hover:border-curtain/50">
+                <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-curtain/35 bg-mahogany/45 text-curtain">
+                  <ShieldX className="h-5 w-5" />
+                </div>
+                <h3 className="text-sm font-semibold text-[#fff5ea]">
+                  Threat Type &amp; Path Alerts
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#b7c7c5]">
+                  Classifies detected Trojans, Worms, Spyware, and suspicious scripts/autoruns,
+                  surfaces affected file paths in an instant alert banner, and supports one-click
+                  re-scans.
+                </p>
+              </article>
+
+              <article className="rounded-2xl border border-patina/60 bg-vinyl/75 p-5 transition hover:border-curtain/50">
+                <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-curtain/35 bg-mahogany/45 text-curtain">
+                  <FolderLock className="h-5 w-5" />
+                </div>
+                <h3 className="text-sm font-semibold text-[#fff5ea]">
+                  VeraCrypt Encrypted Vaults
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#b7c7c5]">
+                  Creates PIN-protected <span className="font-mono text-curtain">USBGuardVault.hc</span>{" "}
+                  containers using AES encryption and SHA-512 hashing with NTFS, FAT, or ExFAT
+                  formatting.
+                </p>
+              </article>
+
+              <article className="rounded-2xl border border-patina/60 bg-vinyl/75 p-5 transition hover:border-curtain/50">
+                <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-curtain/35 bg-mahogany/45 text-curtain">
+                  <Unlock className="h-5 w-5" />
+                </div>
+                <h3 className="text-sm font-semibold text-[#fff5ea]">
+                  PIN Unlock &amp; Safe Dismount
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#b7c7c5]">
+                  Mounts your encrypted USB container to any free drive letter using your PIN, and
+                  safely locks/dismounts the volume with automatic forced-dismount fallback if busy.
+                </p>
+              </article>
+
+              <article className="rounded-2xl border border-patina/60 bg-vinyl/75 p-5 transition hover:border-curtain/50">
+                <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-curtain/35 bg-mahogany/45 text-curtain">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+                <h3 className="text-sm font-semibold text-[#fff5ea]">
+                  UAC Elevation &amp; C: Guardrail
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#b7c7c5]">
+                  Requests Windows Administrator privileges cleanly via UAC and strictly blocks any
+                  operation targeting the primary Windows system drive (C:) or read-only volumes.
+                </p>
+              </article>
+
+              <article className="rounded-2xl border border-patina/60 bg-vinyl/75 p-5 transition hover:border-curtain/50">
+                <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-curtain/35 bg-mahogany/45 text-curtain">
+                  <Cpu className="h-5 w-5" />
+                </div>
+                <h3 className="text-sm font-semibold text-[#fff5ea]">
+                  Native Rust &amp; Zero Telemetry
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#b7c7c5]">
+                  Built with Tauri v2, Rust Win32 SetupAPI, and WMI queries. Your PINs are redacted
+                  from error output and never leave your machine.
+                </p>
+              </article>
+            </div>
+          </section>
+
+          {/* Page 3: How to Use */}
+          <section
+            id="how-to-use"
+            className="scroll-mt-6 rounded-3xl border border-patina/70 bg-olive/90 p-8 shadow-2xl shadow-vinyl/70"
+          >
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-patina/50 pb-5">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.22em] text-curtain uppercase">
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>Quick Guide</span>
+                </p>
+                <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#fff5ea]">
+                  How to Use USB Guard
+                </h2>
+              </div>
+              <p className="max-w-md text-xs leading-relaxed text-[#b7c7c5]">
+                Follow these four steps to scan any inserted USB drive for malware and lock your
+                files inside a PIN-protected VeraCrypt vault.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="flex gap-4 rounded-2xl border border-patina/60 bg-vinyl/75 p-5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-curtain/40 bg-mahogany/50 font-mono text-sm font-bold text-curtain">
+                  01
+                </span>
+                <div>
+                  <h3 className="text-sm font-semibold text-[#fff5ea]">
+                    Launch with Administrator Rights
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#b7c7c5]">
+                    Open the compiled <span className="font-mono text-curtain">usb-guard.exe</span>{" "}
+                    (which prompts UAC automatically) or click{" "}
+                    <span className="font-semibold text-curtain">Relaunch as Administrator</span>{" "}
+                    in dev mode. Ensure VeraCrypt is installed so the header reads{" "}
+                    <span className="font-semibold text-curtain">VeraCrypt Ready</span>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-4 rounded-2xl border border-patina/60 bg-vinyl/75 p-5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-curtain/40 bg-mahogany/50 font-mono text-sm font-bold text-curtain">
+                  02
+                </span>
+                <div>
+                  <h3 className="text-sm font-semibold text-[#fff5ea]">
+                    Insert USB &amp; Review Threat Scan
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#b7c7c5]">
+                    Plug in your removable USB drive. USB Guard automatically scans the drive with
+                    Windows Defender and updates the card badge to{" "}
+                    <span className="font-semibold text-[#d7ece6]">Defender Clean</span> or displays
+                    a threat warning with affected file paths.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-4 rounded-2xl border border-patina/60 bg-vinyl/75 p-5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-curtain/40 bg-mahogany/50 font-mono text-sm font-bold text-curtain">
+                  03
+                </span>
+                <div>
+                  <h3 className="text-sm font-semibold text-[#fff5ea]">
+                    Create Encrypted Vault with PIN
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#b7c7c5]">
+                    In <span className="font-semibold text-curtain">Create Vault</span>, choose your
+                    USB drive, container size (keep under 4G on FAT32 drives), filesystem, and a
+                    6–64 character PIN, then click{" "}
+                    <span className="font-semibold text-curtain">Create Encrypted Vault</span>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-4 rounded-2xl border border-patina/60 bg-vinyl/75 p-5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-curtain/40 bg-mahogany/50 font-mono text-sm font-bold text-curtain">
+                  04
+                </span>
+                <div>
+                  <h3 className="text-sm font-semibold text-[#fff5ea]">
+                    Unlock to Access, Lock Before Unplugging
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#b7c7c5]">
+                    Switch to <span className="font-semibold text-curtain">Unlock</span>, select an
+                    unused drive letter (e.g., <span className="font-mono text-curtain">Z:</span>),
+                    and enter your PIN to mount your private drive. When finished, open{" "}
+                    <span className="font-semibold text-curtain">Lock</span> and click{" "}
+                    <span className="font-semibold text-curtain">Lock &amp; Dismount</span>.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Page 4: AAA isolutions Studio Card & Footer */}
+          <section id="about" className="scroll-mt-6 flex flex-col gap-10 pb-4">
+            <div className="grid grid-cols-1 items-center gap-8 rounded-3xl border border-patina/70 bg-olive/92 p-8 shadow-2xl shadow-vinyl/80 md:grid-cols-12 md:p-10">
+              <div className="flex flex-col items-start gap-4 md:col-span-7">
+                <p className="text-[11px] font-medium tracking-[0.24em] text-[#9cb2af] uppercase">
+                  Conceived &amp; Engineered By
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => void handleOpenStudioSite()}
+                  className="group inline-flex items-baseline gap-2.5 text-left transition hover:opacity-95"
+                  title="Visit ashil.space"
+                >
+                  <span className="text-3xl font-extrabold tracking-tight text-[#fff5ea] sm:text-4xl">
+                    AAA isolutions
+                  </span>
+                  <span className="inline-block h-2 w-2 rounded-xs bg-curtain transition group-hover:scale-110" />
+                  <ArrowUpRight className="h-4 w-4 text-[#9cb2af] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-curtain" />
+                </button>
+
+                <p className="max-w-lg text-sm leading-relaxed text-[#b7c7c5]">
+                  A modern digital engineering and product studio dedicated to crafting purposeful
+                  software, high-performance desktop experiences, and minimalist security utilities.
+                </p>
+
+                <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-patina/80 bg-vinyl/80 px-3 py-1 text-xs text-[#d6e0de]">
+                    <Check className="h-3.5 w-3.5 text-curtain" />
+                    <span>Independent Utility</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-patina/80 bg-vinyl/80 px-3 py-1 text-xs text-[#d6e0de]">
+                    <Check className="h-3.5 w-3.5 text-curtain" />
+                    <span>Zero Third-Party Trackers</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-patina/80 bg-vinyl/80 px-3 py-1 text-xs text-[#d6e0de]">
+                    <Check className="h-3.5 w-3.5 text-curtain" />
+                    <span>Free &amp; Local</span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col justify-center border-t border-patina/60 pt-6 md:col-span-5 md:border-t-0 md:border-l md:pt-0 md:pl-8">
+                <blockquote className="text-lg leading-relaxed font-medium text-[#fff5ea] italic sm:text-xl">
+                  &ldquo;Good design isn&apos;t about how much you can add, but how gracefully the
+                  tool gets out of your way.&rdquo;
+                </blockquote>
+                <div className="mt-5 flex items-center gap-2 text-[10px] font-semibold tracking-[0.22em] text-[#9cb2af] uppercase">
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-curtain" />
+                  <span>AAA isolutions Product Philosophy</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <footer className="border-t border-patina/50 pt-7">
+              <div className="flex flex-wrap items-center justify-between gap-6">
+                <div className="flex items-start gap-3">
+                  <img
+                    src={logoUsbGuard}
+                    alt="USB Guard logo"
+                    className="h-9 w-9 rounded-lg border border-curtain/40 object-cover"
+                  />
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold tracking-tight text-[#fff5ea]">
+                        USB Guard
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#9cb2af]">
+                      A minimalist, privacy-first USB security utility engineered by{" "}
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenStudioSite()}
+                        className="font-semibold text-curtain underline-offset-4 hover:underline"
+                      >
+                        AAA isolutions
+                      </button>
+                      .
+                    </p>
+                  </div>
+                </div>
+
+                <nav className="flex flex-wrap items-center gap-5 text-[11px] font-medium tracking-[0.16em] text-[#9cb2af] uppercase">
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection("home")}
+                    className="transition hover:text-curtain"
+                  >
+                    Home
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection("features")}
+                    className="transition hover:text-curtain"
+                  >
+                    Features
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection("how-to-use")}
+                    className="transition hover:text-curtain"
+                  >
+                    How to Use
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection("about")}
+                    className="transition hover:text-curtain"
+                  >
+                    About
+                  </button>
+                  <span className="text-patina">/</span>
+                  <span className="text-[#b7c7c5]">Local-Only</span>
+                </nav>
+
+                <button
+                  type="button"
+                  onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-patina/80 bg-olive/80 px-4 py-2 text-[11px] font-semibold tracking-[0.16em] text-[#f5ede2] uppercase transition hover:border-curtain/70 hover:text-curtain"
+                >
+                  <span>Back to Top</span>
+                  <ArrowUp className="h-3.5 w-3.5 text-curtain" />
+                </button>
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-patina/40 pt-4 text-[10px] tracking-[0.14em] text-[#849997] uppercase">
+                <p>
+                  &copy; 2026 USB Guard. Conceived &amp; Powered by{" "}
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenStudioSite()}
+                    className="font-semibold text-[#d6e0de] transition hover:text-curtain"
+                  >
+                    AAA isolutions
+                  </button>
+                  .
+                </p>
+                <p>AES + SHA-512 &middot; Windows Defender &middot; Zero Telemetry</p>
+              </div>
+            </footer>
+          </section>
         </div>
-      </div>
     </div>
   );
 }
