@@ -2,10 +2,11 @@ fn main() {
     #[cfg(windows)]
     {
         // Request Administrator elevation (UAC) in release executables so BitLocker / manage-bde
-        // operations have elevated privileges. Keep `asInvoker` for debug/dev/test builds because
-        // `cargo run` / `tauri dev` launch binaries via CreateProcess and fail with os error 740
-        // when `requireAdministrator` is set from a non-elevated terminal.
+        // and VeraCrypt operations have elevated privileges. Keep `asInvoker` for debug/dev/test
+        // builds because `cargo run` / `tauri dev` launch binaries via CreateProcess and fail
+        // with os error 740 when `requireAdministrator` is set from a non-elevated terminal.
         println!("cargo:rerun-if-env-changed=PROFILE");
+        println!("cargo:rerun-if-changed=icons/icon.ico");
         let execution_level = if std::env::var("PROFILE").as_deref() == Ok("release") {
             "requireAdministrator"
         } else {
@@ -38,7 +39,9 @@ fn main() {
 "#
         );
 
-        let windows = tauri_build::WindowsAttributes::new().app_manifest(manifest);
+        let windows = tauri_build::WindowsAttributes::new()
+            .window_icon_path("icons/icon.ico")
+            .app_manifest(manifest);
         let attrs = tauri_build::Attributes::new().windows_attributes(windows);
         tauri_build::try_build(attrs).expect("failed to run tauri-build");
     }
