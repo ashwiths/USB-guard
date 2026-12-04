@@ -1,12 +1,20 @@
 @import "tailwindcss";
 
+@theme {
+  --color-olive: #263027;
+  --color-mahogany: #724028;
+  --color-curtain: #ffc284;
+  --color-patina: #3b5554;
+  --color-vinyl: #022025;
+}
+
 @layer base {
   :root {
     color-scheme: dark;
   }
 
   body {
-    @apply bg-slate-950 text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-100;
+    @apply bg-vinyl text-[#f5ede2] antialiased selection:bg-curtain/30 selection:text-curtain;
     font-family: "Segoe UI Variable", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
   }
 }
