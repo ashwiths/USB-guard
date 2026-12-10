@@ -1,17 +1,12 @@
 fn main() {
     #[cfg(windows)]
     {
-        // Request Administrator elevation (UAC) in release executables so BitLocker / manage-bde
-        // and VeraCrypt operations have elevated privileges. Keep `asInvoker` for debug/dev/test
-        // builds because `cargo run` / `tauri dev` launch binaries via CreateProcess and fail
-        // with os error 740 when `requireAdministrator` is set from a non-elevated terminal.
+        // Keep `asInvoker` for both debug and release builds so USB Guard starts at standard
+        // privilege level without Windows UIPI blocking screenshots or non-elevated launches.
+        // Users can still elevate on demand via the UI's "Relaunch as Admin" button (`runas`).
         println!("cargo:rerun-if-env-changed=PROFILE");
         println!("cargo:rerun-if-changed=icons/icon.ico");
-        let execution_level = if std::env::var("PROFILE").as_deref() == Ok("release") {
-            "requireAdministrator"
-        } else {
-            "asInvoker"
-        };
+        let execution_level = "asInvoker";
 
         let manifest = format!(
             r#"

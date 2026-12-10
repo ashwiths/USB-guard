@@ -19,7 +19,9 @@ use std::sync::{
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 #[cfg(windows)]
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
+#[cfg(all(windows, debug_assertions))]
+use tauri::Manager;
 #[cfg(windows)]
 use windows::core::{PCWSTR, w};
 #[cfg(windows)]
@@ -37,7 +39,7 @@ use windows::Win32::Storage::FileSystem::{
 };
 #[cfg(windows)]
 use windows::Win32::System::SystemServices::FILE_READ_ONLY_VOLUME;
-#[cfg(windows)]
+#[cfg(all(windows, debug_assertions))]
 use windows::Win32::System::Threading::{INFINITE, WaitForSingleObject};
 #[cfg(windows)]
 use windows::Win32::System::WindowsProgramming::DRIVE_REMOVABLE;
