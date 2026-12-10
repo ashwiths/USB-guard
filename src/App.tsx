@@ -687,33 +687,33 @@ export function App() {
           <div className="absolute inset-0 bg-gradient-to-br from-vinyl/45 via-vinyl/35 to-olive/45" />
         </div>
         <div className="relative z-10 flex w-full max-w-md flex-col items-center rounded-3xl border border-patina/75 bg-olive/90 px-8 py-10 text-center shadow-2xl shadow-vinyl/80">
-            <div className="relative mb-6 flex items-center justify-center">
-              <div className="absolute -inset-3 rounded-3xl bg-curtain/15 blur-xl" />
-              <img
-                src={logoUsbGuard}
-                alt="USB Guard logo"
-                className="relative h-24 w-24 rounded-2xl border border-curtain/50 object-cover shadow-xl shadow-vinyl/80"
+          <div className="relative mb-6 flex items-center justify-center">
+            <div className="absolute -inset-3 rounded-3xl bg-curtain/15 blur-xl" />
+            <img
+              src={logoUsbGuard}
+              alt="USB Guard logo"
+              className="relative h-24 w-24 rounded-2xl border border-curtain/50 object-cover shadow-xl shadow-vinyl/80"
+            />
+          </div>
+
+          <h1 className="text-2xl font-semibold tracking-tight text-[#fff5ea]">USB Guard</h1>
+          <p className="mt-1.5 text-xs tracking-wide text-[#b7c7c5]">
+            Defender USB Threat Scanner &amp; VeraCrypt Vault
+          </p>
+
+          <div className="mt-7 w-full">
+            <div className="h-2 w-full overflow-hidden rounded-full border border-patina/60 bg-vinyl/90">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-mahogany via-curtain to-[#ffe1be] transition-all duration-300 ease-out"
+                style={{ width: `${bootProgress}%` }}
               />
             </div>
-
-            <h1 className="text-2xl font-semibold tracking-tight text-[#fff5ea]">USB Guard</h1>
-            <p className="mt-1.5 text-xs tracking-wide text-[#b7c7c5]">
-              Defender USB Threat Scanner &amp; VeraCrypt Vault
-            </p>
-
-            <div className="mt-7 w-full">
-              <div className="h-2 w-full overflow-hidden rounded-full border border-patina/60 bg-vinyl/90">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-mahogany via-curtain to-[#ffe1be] transition-all duration-300 ease-out"
-                  style={{ width: `${bootProgress}%` }}
-                />
-              </div>
-              <div className="mt-3 flex items-center justify-between text-xs">
-                <span className="text-[#d6e0de]">{bootStep}</span>
-                <span className="font-mono font-semibold text-curtain">{bootProgress}%</span>
-              </div>
+            <div className="mt-3 flex items-center justify-between text-xs">
+              <span className="text-[#d6e0de]">{bootStep}</span>
+              <span className="font-mono font-semibold text-curtain">{bootProgress}%</span>
             </div>
           </div>
+        </div>
       </div>
     );
   }
@@ -800,11 +800,10 @@ export function App() {
 
               {veraCrypt && (
                 <div
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
-                    veraCrypt.installed
-                      ? "border-patina bg-patina/40 text-curtain"
-                      : "border-[#c95b42]/60 bg-[#592118]/70 text-[#ffd8cf]"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${veraCrypt.installed
+                    ? "border-patina bg-patina/40 text-curtain"
+                    : "border-[#c95b42]/60 bg-[#592118]/70 text-[#ffd8cf]"
+                    }`}
                   title={veraCrypt.message}
                 >
                   <FolderLock className="h-3.5 w-3.5" />
@@ -1090,13 +1089,12 @@ export function App() {
             {/* Feedback Banner */}
             {feedback && (
               <div
-                className={`flex items-start gap-2.5 rounded-xl border px-4 py-2 text-xs sm:text-sm ${
-                  feedback.kind === "success"
-                    ? "border-curtain/45 bg-patina/60 text-[#f7eee2]"
-                    : feedback.kind === "error"
-                      ? "border-[#c95b42]/60 bg-[#4d1c15]/85 text-[#ffe3dc]"
-                      : "border-patina bg-olive/85 text-[#f5ede2]"
-                }`}
+                className={`flex items-start gap-2.5 rounded-xl border px-4 py-2 text-xs sm:text-sm ${feedback.kind === "success"
+                  ? "border-curtain/45 bg-patina/60 text-[#f7eee2]"
+                  : feedback.kind === "error"
+                    ? "border-[#c95b42]/60 bg-[#4d1c15]/85 text-[#ffe3dc]"
+                    : "border-patina bg-olive/85 text-[#f5ede2]"
+                  }`}
               >
                 {feedback.kind === "success" ? (
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-curtain" />
@@ -1176,13 +1174,12 @@ export function App() {
                         return (
                           <li
                             key={drive.driveLetter}
-                            className={`rounded-xl border p-3 transition ${
-                              scanResult?.status === "ThreatDetected"
-                                ? "border-[#c95b42]/70 bg-[#4d1c15]/55"
-                                : isSelected
-                                  ? "border-curtain/75 bg-mahogany/30 shadow-md shadow-vinyl/50"
-                                  : "border-patina/60 bg-vinyl/70 hover:border-patina"
-                            }`}
+                            className={`rounded-xl border p-3 transition ${scanResult?.status === "ThreatDetected"
+                              ? "border-[#c95b42]/70 bg-[#4d1c15]/55"
+                              : isSelected
+                                ? "border-curtain/75 bg-mahogany/30 shadow-md shadow-vinyl/50"
+                                : "border-patina/60 bg-vinyl/70 hover:border-patina"
+                              }`}
                           >
                             <div className="flex items-start justify-between gap-2.5">
                               <button
@@ -1311,33 +1308,30 @@ export function App() {
                     <button
                       type="button"
                       onClick={() => setActiveTab("create")}
-                      className={`rounded-md px-2.5 py-1 font-medium transition ${
-                        activeTab === "create"
-                          ? "bg-curtain text-vinyl"
-                          : "text-[#b7c7c5] hover:text-curtain"
-                      }`}
+                      className={`rounded-md px-2.5 py-1 font-medium transition ${activeTab === "create"
+                        ? "bg-curtain text-vinyl"
+                        : "text-[#b7c7c5] hover:text-curtain"
+                        }`}
                     >
                       Create Vault
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab("unlock")}
-                      className={`rounded-md px-2.5 py-1 font-medium transition ${
-                        activeTab === "unlock"
-                          ? "bg-curtain text-vinyl"
-                          : "text-[#b7c7c5] hover:text-curtain"
-                      }`}
+                      className={`rounded-md px-2.5 py-1 font-medium transition ${activeTab === "unlock"
+                        ? "bg-curtain text-vinyl"
+                        : "text-[#b7c7c5] hover:text-curtain"
+                        }`}
                     >
                       Unlock
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab("lock")}
-                      className={`rounded-md px-2.5 py-1 font-medium transition ${
-                        activeTab === "lock"
-                          ? "bg-curtain text-vinyl"
-                          : "text-[#b7c7c5] hover:text-curtain"
-                      }`}
+                      className={`rounded-md px-2.5 py-1 font-medium transition ${activeTab === "lock"
+                        ? "bg-curtain text-vinyl"
+                        : "text-[#b7c7c5] hover:text-curtain"
+                        }`}
                     >
                       Lock
                     </button>
@@ -1486,33 +1480,29 @@ export function App() {
                         <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[#b7c7c5]">
                           <li className="flex items-center gap-1.5">
                             <span
-                              className={`h-2 w-2 shrink-0 rounded-full ${
-                                createChecks.vcReady ? "bg-curtain" : "bg-patina/60"
-                              }`}
+                              className={`h-2 w-2 shrink-0 rounded-full ${createChecks.vcReady ? "bg-curtain" : "bg-patina/60"
+                                }`}
                             />
                             <span className="truncate">VeraCrypt (AES + SHA-512)</span>
                           </li>
                           <li className="flex items-center gap-1.5">
                             <span
-                              className={`h-2 w-2 shrink-0 rounded-full ${
-                                createChecks.hasDrive ? "bg-curtain" : "bg-patina/60"
-                              }`}
+                              className={`h-2 w-2 shrink-0 rounded-full ${createChecks.hasDrive ? "bg-curtain" : "bg-patina/60"
+                                }`}
                             />
                             <span className="truncate">USB drive selected</span>
                           </li>
                           <li className="flex items-center gap-1.5">
                             <span
-                              className={`h-2 w-2 shrink-0 rounded-full ${
-                                createChecks.lengthValid ? "bg-curtain" : "bg-patina/60"
-                              }`}
+                              className={`h-2 w-2 shrink-0 rounded-full ${createChecks.lengthValid ? "bg-curtain" : "bg-patina/60"
+                                }`}
                             />
                             <span className="truncate">6–64 chars (no control)</span>
                           </li>
                           <li className="flex items-center gap-1.5">
                             <span
-                              className={`h-2 w-2 shrink-0 rounded-full ${
-                                createChecks.matches ? "bg-curtain" : "bg-patina/60"
-                              }`}
+                              className={`h-2 w-2 shrink-0 rounded-full ${createChecks.matches ? "bg-curtain" : "bg-patina/60"
+                                }`}
                             />
                             <span className="truncate">PIN confirmation matches</span>
                           </li>
@@ -1743,7 +1733,7 @@ export function App() {
           </div>
         </section>
 
-          {/* Below-the-Fold Pages: Features, How to Use, About */}
+        {/* Below-the-Fold Pages: Features, How to Use, About */}
         <div className="flex flex-col gap-12 pt-6 pb-10">
           {/* Page 3: Features */}
           <section
