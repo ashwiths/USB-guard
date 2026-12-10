@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import bgUsbGuard from "./assets/bg-usb-guard.jpg";
+import heroUsbGuard from "./assets/hero-usb-guard.jpg";
 import logoUsbGuard from "./assets/logo-usb-guard.png";
 import {
   Activity,
@@ -89,7 +90,11 @@ interface DriveScanResult {
   message: string;
   scanner: string;
   scannedAtEpochMs: number;
+  scannedFiles: number;
+  durationMs: number;
 }
+
+type ScanModalStage = "prompt" | "scanning" | "clean" | "threat" | "error";
 
 interface ScanStartedPayload {
   driveLetter: string;
@@ -150,6 +155,14 @@ export function App() {
   const [scanResults, setScanResults] = useState<Record<string, DriveScanResult>>({});
   const [scanningDrives, setScanningDrives] = useState<string[]>([]);
   const [dismissedAlerts, setDismissedAlerts] = useState<string[]>([]);
+
+  const [pendingPrompts, setPendingPrompts] = useState<UsbDriveInfo[]>([]);
+  const [scanModalDrive, setScanModalDrive] = useState<UsbDriveInfo | null>(null);
+  const [scanModalStage, setScanModalStage] = useState<ScanModalStage>("prompt");
+  const [scanElapsedSec, setScanElapsedSec] = useState<number>(0);
+  const [scanErrorDetail, setScanErrorDetail] = useState<string | null>(null);
+  const [remediating, setRemediating] = useState<boolean>(false);
+  const [autoVaultCountdown, setAutoVaultCountdown] = useState<number | null>(null);
 
   const [activeTab, setActiveTab] = useState<VaultTab>("create");
   const [selectedDrive, setSelectedDrive] = useState<string>("");
@@ -212,6 +225,7 @@ export function App() {
         cachedScans,
         activeScans,
         dismissed,
+        prompts,
       ] = await Promise.all([
         invoke<PrivilegeStatus>("get_privilege_status"),
         invoke<VeraCryptStatus>("check_veracrypt_status"),
@@ -220,6 +234,7 @@ export function App() {
         invoke<Record<string, DriveScanResult>>("get_drive_scan_results"),
         invoke<string[]>("get_scanning_drives"),
         invoke<string[]>("get_dismissed_alerts"),
+        invoke<UsbDriveInfo[]>("get_pending_scan_prompts"),
       ]);
 
       setPrivilege(privStatus);
@@ -229,6 +244,7 @@ export function App() {
       setScanResults(cachedScans);
       setScanningDrives(activeScans);
       setDismissedAlerts(dismissed);
+      setPendingPrompts(prompts);
       syncDriveSelections(detectedDrives, letters);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -287,6 +303,13 @@ export function App() {
         if (!active) return;
         const updatedDrives = event.payload;
         setDrives(updatedDrives);
+        setScanModalDrive((current) => {
+          if (!current) return null;
+          return updatedDrives.find((d) => d.driveLetter === current.driveLetter) ?? null;
+        });
+        setPendingPrompts((prev) =>
+          prev.filter((p) => updatedDrives.some((d) => d.driveLetter === p.driveLetter)),
+        );
         try {
           const letters = await invoke<MountLettersInfo>("get_mount_letters");
           if (!active) return;
@@ -297,6 +320,27 @@ export function App() {
         }
       });
       unlisteners.push(u1);
+
+      const uPrompt = await listen<UsbDriveInfo[]>("usb-scan-prompt", (event) => {
+        if (!active) return;
+        const newlyInserted = event.payload;
+        if (newlyInserted.length === 0) return;
+
+        setSelectedDrive(newlyInserted[0].driveLetter);
+        setPendingPrompts((prev) => {
+          const next = [...prev];
+          for (const drive of newlyInserted) {
+            const idx = next.findIndex((p) => p.driveLetter === drive.driveLetter);
+            if (idx >= 0) {
+              next[idx] = drive;
+            } else {
+              next.push(drive);
+            }
+          }
+          return next;
+        });
+      });
+      unlisteners.push(uPrompt);
 
       const u2 = await listen<ScanStartedPayload>("usb-scan-started", (event) => {
         if (!active) return;
@@ -331,6 +375,58 @@ export function App() {
       }
     };
   }, [syncDriveSelections]);
+
+  // Surface queued pendrive scan confirmation prompts once splash finishes.
+  useEffect(() => {
+    if (showSplash || scanModalDrive || pendingPrompts.length === 0) return;
+    const nextDrive = pendingPrompts[0];
+    setSelectedDrive(nextDrive.driveLetter);
+    setAutoVaultCountdown(null);
+    setScanErrorDetail(null);
+    setScanModalDrive(nextDrive);
+    setScanModalStage("prompt");
+  }, [showSplash, scanModalDrive, pendingPrompts]);
+
+  // Live elapsed-seconds counter while Defender is scanning.
+  useEffect(() => {
+    if (!scanModalDrive || scanModalStage !== "scanning") return;
+    setScanElapsedSec(0);
+    const timer = window.setInterval(() => {
+      setScanElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [scanModalDrive, scanModalStage]);
+
+  const navigateToVaultWorkspace = useCallback(
+    (driveInfo: UsbDriveInfo | null) => {
+      if (driveInfo) {
+        setSelectedDrive(driveInfo.driveLetter);
+        setActiveTab(driveInfo.vaultExists ? "unlock" : "create");
+      }
+      setAutoVaultCountdown(null);
+      setScanModalDrive(null);
+      window.setTimeout(() => {
+        const el = document.getElementById("workspace");
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }, 60);
+    },
+    [],
+  );
+
+  // Automatic transition to Vault after a clean virus scan finishes.
+  useEffect(() => {
+    if (scanModalStage !== "clean" || autoVaultCountdown === null) return;
+    if (autoVaultCountdown <= 0) {
+      navigateToVaultWorkspace(scanModalDrive);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setAutoVaultCountdown((prev) => (prev !== null ? prev - 1 : null));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [scanModalStage, autoVaultCountdown, scanModalDrive, navigateToVaultWorkspace]);
 
   const activeDriveInfo = useMemo(
     () => drives.find((d) => d.driveLetter === selectedDrive) ?? null,
@@ -378,20 +474,102 @@ export function App() {
     }
   }
 
-  async function handleScanDrive(driveLetter: string) {
+  async function handleClearPromptBackend(driveLetter: string) {
+    setPendingPrompts((prev) => prev.filter((p) => p.driveLetter !== driveLetter));
+    try {
+      await invoke("dismiss_scan_prompt", { driveLetter });
+    } catch {
+      // Non-fatal if prompt was already cleared.
+    }
+  }
+
+  async function handleStartModalScan(targetDrive: UsbDriveInfo) {
+    await handleClearPromptBackend(targetDrive.driveLetter);
+    setSelectedDrive(targetDrive.driveLetter);
+    setAutoVaultCountdown(null);
+    setScanErrorDetail(null);
+    setScanModalDrive(targetDrive);
+    setScanModalStage("scanning");
+    await handleScanDrive(targetDrive.driveLetter, true);
+  }
+
+  async function handleSkipToVault(targetDrive: UsbDriveInfo) {
+    await handleClearPromptBackend(targetDrive.driveLetter);
+    navigateToVaultWorkspace(targetDrive);
+  }
+
+  async function handleScanDrive(driveLetter: string, inModal = false) {
+    const driveObj = drives.find((d) => d.driveLetter === driveLetter) ?? scanModalDrive;
+    if (inModal && driveObj) {
+      setScanModalDrive(driveObj);
+      setScanModalStage("scanning");
+      setScanErrorDetail(null);
+      setAutoVaultCountdown(null);
+    }
+
     setFeedback(null);
     setDismissedAlerts((prev) => prev.filter((d) => d !== driveLetter));
+    setScanningDrives((prev) => (prev.includes(driveLetter) ? prev : [...prev, driveLetter]));
+
     try {
       const result = await invoke<DriveScanResult>("scan_usb_drive", { driveLetter });
       setScanResults((prev) => ({ ...prev, [driveLetter]: result }));
+
       if (result.status === "Clean") {
         setFeedback({ kind: "success", text: result.message });
-      } else if (result.status !== "ThreatDetected") {
+        if (inModal) {
+          setScanModalStage("clean");
+          setAutoVaultCountdown(2);
+        }
+      } else if (result.status === "ThreatDetected") {
+        if (inModal) {
+          setScanModalStage("threat");
+          setAutoVaultCountdown(null);
+        }
+      } else {
         setFeedback({ kind: "error", text: result.message });
+        if (inModal) {
+          setScanErrorDetail(result.message);
+          setScanModalStage("error");
+        }
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setFeedback({ kind: "error", text: message });
+      if (inModal) {
+        setScanErrorDetail(message);
+        setScanModalStage("error");
+      }
+    } finally {
+      setScanningDrives((prev) => prev.filter((d) => d !== driveLetter));
+    }
+  }
+
+  async function handleQuarantineThreats(driveLetter: string) {
+    setRemediating(true);
+    setScanErrorDetail(null);
+    try {
+      const result = await invoke<DriveScanResult>("remediate_usb_threats", { driveLetter });
+      setScanResults((prev) => ({ ...prev, [driveLetter]: result }));
+      if (result.status === "Clean") {
+        setFeedback({
+          kind: "success",
+          text: `Detected threat(s) quarantined by Windows Defender. ${result.message}`,
+        });
+        setScanModalStage("clean");
+        setAutoVaultCountdown(2);
+      } else if (result.status === "ThreatDetected") {
+        setScanModalStage("threat");
+      } else {
+        setScanErrorDetail(result.message);
+        setScanModalStage("error");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setScanErrorDetail(message);
+      setScanModalStage("error");
+    } finally {
+      setRemediating(false);
     }
   }
 
@@ -548,14 +726,14 @@ export function App() {
         <div className="absolute inset-0 bg-gradient-to-br from-vinyl/35 via-vinyl/20 to-olive/35" />
       </div>
       {/* Main Workspace & Sections */}
-      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col px-6 sm:px-8">
-        {/* Page 1: Editorial Home Page & Active Workspace */}
+      <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col px-5 sm:px-8">
+        {/* Page 1: Full-Viewport Intro Hero Page */}
         <section
           id="home"
-          className="flex min-h-screen flex-col justify-between gap-3 py-3.5 sm:py-4"
+          className="flex min-h-screen flex-col gap-3.5 py-3.5 sm:py-4"
         >
           {/* Top Navigation Bar */}
-          <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-patina/75 bg-olive/88 px-4 py-2.5 shadow-xl shadow-vinyl/70">
+          <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-patina/75 bg-olive/88 px-5 py-2.5 shadow-xl shadow-vinyl/70">
             <div className="flex items-center gap-3">
               <img
                 src={logoUsbGuard}
@@ -570,13 +748,20 @@ export function App() {
               </div>
             </div>
 
-            <nav className="hidden items-center gap-6 text-[11px] font-semibold tracking-[0.16em] text-[#b7c7c5] uppercase lg:flex">
+            <nav className="hidden items-center gap-5 text-[11px] font-semibold tracking-[0.16em] text-[#b7c7c5] uppercase lg:flex">
               <button
                 type="button"
                 onClick={() => scrollToSection("home")}
                 className="text-curtain transition hover:text-[#ffe1be]"
               >
                 Home
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("workspace")}
+                className="transition hover:text-curtain"
+              >
+                Workspace
               </button>
               <button
                 type="button"
@@ -602,6 +787,17 @@ export function App() {
             </nav>
 
             <div className="flex flex-wrap items-center justify-end gap-2">
+              {activeThreatAlerts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("workspace")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#c95b42]/75 bg-[#592118]/90 px-2.5 py-1.5 text-xs font-semibold text-[#ffd8cf] transition hover:bg-[#6e2a1f]"
+                >
+                  <ShieldX className="h-3.5 w-3.5 text-curtain" />
+                  <span>{activeThreatAlerts.length} Threat Alert</span>
+                </button>
+              )}
+
               {veraCrypt && (
                 <div
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
@@ -641,6 +837,36 @@ export function App() {
 
               <button
                 type="button"
+                onClick={() => {
+                  const target = activeDriveInfo ?? drives[0] ?? null;
+                  if (target) {
+                    setAutoVaultCountdown(null);
+                    setScanErrorDetail(null);
+                    setScanModalDrive(target);
+                    const existing = scanResults[target.driveLetter];
+                    if (scanningDrives.includes(target.driveLetter)) {
+                      setScanModalStage("scanning");
+                    } else if (existing?.status === "ThreatDetected") {
+                      setScanModalStage("threat");
+                    } else {
+                      setScanModalStage("prompt");
+                    }
+                  } else {
+                    setFeedback({
+                      kind: "info",
+                      text: "Insert a USB pendrive to launch the Windows Defender virus scanner.",
+                    });
+                    scrollToSection("workspace");
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-curtain/45 bg-mahogany/55 px-3 py-1.5 text-xs font-medium text-curtain transition hover:bg-mahogany"
+              >
+                <ScanSearch className="h-3.5 w-3.5" />
+                <span>Virus Scanner</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => void loadEnvironment()}
                 disabled={loadingDrives}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-patina bg-vinyl/90 px-3 py-1.5 text-xs font-medium text-[#f5ede2] transition hover:border-curtain/60 hover:text-curtain disabled:opacity-50"
@@ -651,21 +877,104 @@ export function App() {
             </div>
           </header>
 
-          {/* Center Stage: Hero Intro + Critical Alerts + Aligned 2-Column Workspace */}
-          <div className="flex flex-col gap-4">
-            {/* Editorial Home Hero Strip */}
+          {/* Hero Intro: Occupies full remaining page height & width cleanly */}
+          <div className="grid flex-1 grid-cols-1 items-stretch gap-8 rounded-3xl border border-patina/75 bg-olive/84 p-6 shadow-2xl shadow-vinyl/80 md:grid-cols-12 lg:p-9">
+            <div className="flex flex-col justify-between gap-6 md:col-span-6">
+              <div className="my-auto flex flex-col items-start gap-5">
+                <span className="inline-flex items-center gap-2 rounded-full border border-curtain/35 bg-vinyl/75 px-3.5 py-1 text-[11px] font-semibold tracking-[0.22em] text-curtain uppercase">
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-curtain" />
+                  <span>Windows USB Security Utility</span>
+                </span>
+
+                <h2 className="text-4xl leading-[1.08] font-extrabold tracking-tight text-[#fff5ea] sm:text-5xl">
+                  Scan Every USB Drive. Lock Private Files Safely.
+                </h2>
+
+                <p className="max-w-xl text-base leading-relaxed text-[#c7d5d3] sm:text-[17px]">
+                  When you plug in a USB pendrive, USB Guard asks permission to run a real Windows
+                  Defender virus scan first, warns you if any malware is detected, and unlocks your
+                  PIN-protected VeraCrypt vault.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection("workspace")}
+                    className="inline-flex items-center gap-2 rounded-xl bg-curtain px-6 py-3 text-sm font-semibold text-vinyl shadow-lg shadow-vinyl/60 transition hover:bg-[#ffd4a6] sm:text-base"
+                  >
+                    <span>Open USB Workspace</span>
+                    <ChevronDown className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection("how-to-use")}
+                    className="inline-flex items-center gap-2 rounded-xl border border-patina/80 bg-vinyl/80 px-5 py-3 text-sm font-medium text-[#f5ede2] transition hover:border-curtain/60 hover:text-curtain sm:text-base"
+                  >
+                    <span>How It Works</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 border-t border-patina/50 pt-5 text-xs">
+                <div className="rounded-xl border border-patina/55 bg-vinyl/65 px-3.5 py-2.5">
+                  <p className="font-semibold text-curtain">Defender Auto-Scan</p>
+                  <p className="mt-0.5 text-[11px] text-[#9cb2af]">Checks drives on plug-in</p>
+                </div>
+                <div className="rounded-xl border border-patina/55 bg-vinyl/65 px-3.5 py-2.5">
+                  <p className="font-semibold text-curtain">AES-256 Vault</p>
+                  <p className="mt-0.5 text-[11px] text-[#9cb2af]">PIN-locked VeraCrypt file</p>
+                </div>
+                <div className="rounded-xl border border-patina/55 bg-vinyl/65 px-3.5 py-2.5">
+                  <p className="font-semibold text-curtain">100% Local</p>
+                  <p className="mt-0.5 text-[11px] text-[#9cb2af]">C: protected &middot; no cloud</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-stretch md:col-span-6">
+              <div className="flex w-full overflow-hidden rounded-2xl border border-patina/75 bg-vinyl/90 p-2.5 shadow-2xl shadow-vinyl/90">
+                <img
+                  src={heroUsbGuard}
+                  alt="USB Guard malware shield and encrypted vault illustration"
+                  className="h-full min-h-[280px] w-full rounded-xl object-cover"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Scroll Prompt */}
+          <div className="flex shrink-0 justify-center">
+            <button
+              type="button"
+              onClick={() => scrollToSection("workspace")}
+              className="inline-flex items-center gap-2 rounded-full border border-patina/60 bg-olive/80 px-4 py-1.5 text-xs text-[#c7d5d3] transition hover:border-curtain/70 hover:text-curtain"
+            >
+              <ChevronDown className="h-3.5 w-3.5 text-curtain" />
+              <span>Scroll down to USB Drives &amp; VeraCrypt Vault Manager</span>
+            </button>
+          </div>
+        </section>
+
+        {/* Page 2: Active USB Workspace */}
+        <section
+          id="workspace"
+          className="scroll-mt-4 flex min-h-screen flex-col justify-between gap-4 py-6"
+        >
+          <div className="my-auto flex flex-col gap-4">
+            {/* Editorial Workspace Header Strip */}
             <div className="flex flex-col justify-between gap-4 px-1 md:flex-row md:items-end">
               <div>
                 <p className="inline-flex items-center gap-2 text-[10px] font-semibold tracking-[0.22em] text-curtain uppercase">
                   <span className="inline-block h-1.5 w-1.5 rounded-full bg-curtain" />
-                  <span>Windows Defender Auto-Scan &middot; VeraCrypt AES-256</span>
+                  <span>Windows Defender Virus Scanner &middot; VeraCrypt AES-256</span>
                 </p>
                 <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#fff5ea] sm:text-[28px]">
                   Protect Every USB Drive Before You Open It
                 </h2>
                 <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#b7c7c5]">
-                  Screens newly inserted removable drives for malware automatically and locks private
-                  files inside PIN-protected VeraCrypt containers.
+                  Prompts to run a real Windows Defender scan when a USB pendrive is plugged in,
+                  alerts you on threats, and locks files inside PIN-protected VeraCrypt containers.
                 </p>
               </div>
 
@@ -674,12 +983,12 @@ export function App() {
                 <div className="rounded-xl border border-patina/70 bg-olive/80 px-3 py-2 shadow-md shadow-vinyl/50">
                   <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-[#9cb2af] uppercase">
                     <Activity className="h-3 w-3 text-curtain" />
-                    <span>Monitor</span>
+                    <span>Scanner</span>
                   </div>
                   <p className="mt-0.5 text-xs font-semibold text-[#fff5ea]">
                     {scanningDrives.length > 0
                       ? `Scanning (${scanningDrives.length})`
-                      : "Auto Armed"}
+                      : "Ask & Scan Ready"}
                   </p>
                 </div>
 
@@ -745,7 +1054,7 @@ export function App() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => void handleScanDrive(alert.driveLetter)}
+                      onClick={() => void handleScanDrive(alert.driveLetter, true)}
                       disabled={scanningDrives.includes(alert.driveLetter)}
                       className="inline-flex items-center gap-1 rounded-lg border border-curtain/40 bg-mahogany/70 px-2.5 py-1 text-xs font-medium text-curtain transition hover:bg-mahogany disabled:opacity-50"
                     >
@@ -952,7 +1261,7 @@ export function App() {
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => void handleScanDrive(drive.driveLetter)}
+                                  onClick={() => void handleStartModalScan(drive)}
                                   disabled={isScanning}
                                   className="inline-flex items-center gap-1 rounded-md border border-patina bg-olive/90 px-2 py-0.5 text-[11px] font-medium text-[#f5ede2] transition hover:border-curtain/60 hover:text-curtain disabled:opacity-50"
                                 >
@@ -1434,9 +1743,9 @@ export function App() {
           </div>
         </section>
 
-        {/* Below-the-Fold Pages: Features, How to Use, About */}
+          {/* Below-the-Fold Pages: Features, How to Use, About */}
         <div className="flex flex-col gap-12 pt-6 pb-10">
-          {/* Page 2: Features */}
+          {/* Page 3: Features */}
           <section
             id="features"
             className="scroll-mt-6 rounded-3xl border border-patina/70 bg-olive/90 p-8 shadow-2xl shadow-vinyl/70"
@@ -1463,12 +1772,12 @@ export function App() {
                   <ScanSearch className="h-5 w-5" />
                 </div>
                 <h3 className="text-sm font-semibold text-[#fff5ea]">
-                  Automatic USB Insertion Scan
+                  Prompted USB Virus Scanner
                 </h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#b7c7c5]">
-                  Background hardware monitor detects newly connected removable USB drives and
-                  automatically scans them via Windows Defender (MpCmdRun.exe) without freezing the
-                  UI.
+                  Detects newly inserted pendrives, asks your confirmation to run a real Windows
+                  Defender (<span className="font-mono text-curtain">MpCmdRun.exe</span>) scan, and
+                  takes you cleanly to your vault once clear.
                 </p>
               </article>
 
@@ -1541,7 +1850,7 @@ export function App() {
             </div>
           </section>
 
-          {/* Page 3: How to Use */}
+          {/* Page 4: How to Use */}
           <section
             id="how-to-use"
             className="scroll-mt-6 rounded-3xl border border-patina/70 bg-olive/90 p-8 shadow-2xl shadow-vinyl/70"
@@ -1587,13 +1896,13 @@ export function App() {
                 </span>
                 <div>
                   <h3 className="text-sm font-semibold text-[#fff5ea]">
-                    Insert USB &amp; Review Threat Scan
+                    Insert USB &amp; Confirm Virus Scan
                   </h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-[#b7c7c5]">
-                    Plug in your removable USB drive. USB Guard automatically scans the drive with
-                    Windows Defender and updates the card badge to{" "}
-                    <span className="font-semibold text-[#d7ece6]">Defender Clean</span> or displays
-                    a threat warning with affected file paths.
+                    Plug in your pendrive and choose{" "}
+                    <span className="font-semibold text-curtain">Yes, Scan USB Now</span> when
+                    prompted. If clean, you advance straight to your vault; if a virus is found,
+                    infected paths are shown with quarantine controls.
                   </p>
                 </div>
               </div>
@@ -1635,7 +1944,7 @@ export function App() {
             </div>
           </section>
 
-          {/* Page 4: AAA isolutions Studio Card & Footer */}
+          {/* Page 5: AAA isolutions Studio Card & Footer */}
           <section id="about" className="scroll-mt-6 flex flex-col gap-10 pb-4">
             <div className="grid grid-cols-1 items-center gap-8 rounded-3xl border border-patina/70 bg-olive/92 p-8 shadow-2xl shadow-vinyl/80 md:grid-cols-12 md:p-10">
               <div className="flex flex-col items-start gap-4 md:col-span-7">
@@ -1728,6 +2037,13 @@ export function App() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => scrollToSection("workspace")}
+                    className="transition hover:text-curtain"
+                  >
+                    Workspace
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => scrollToSection("features")}
                     className="transition hover:text-curtain"
                   >
@@ -1779,6 +2095,329 @@ export function App() {
           </section>
         </div>
       </div>
+      {/* Interactive USB Pendrive Virus Scanner Modal */}
+      {scanModalDrive && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="usb-scanner-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-vinyl/85 p-4"
+        >
+          <div className="relative w-full max-w-lg rounded-3xl border border-patina/80 bg-olive p-6 text-[#f5ede2] shadow-2xl shadow-vinyl/95 sm:p-7">
+            {/* Close X allowed outside active remediation */}
+            {scanModalStage !== "scanning" && !remediating && (
+              <button
+                type="button"
+                onClick={() => void handleSkipToVault(scanModalDrive)}
+                aria-label="Close scanner dialog"
+                className="absolute top-4 right-4 rounded-lg border border-patina/60 bg-vinyl/80 p-1.5 text-[#b7c7c5] transition hover:border-curtain/60 hover:text-curtain"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+
+            {/* Selected Drive Pill Header */}
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-patina/70 bg-vinyl/80 px-3 py-1 text-xs">
+              <Usb className="h-3.5 w-3.5 text-curtain" />
+              <span className="font-mono font-semibold text-curtain">
+                {scanModalDrive.driveLetter}
+              </span>
+              <span className="text-[#d6e0de]">{scanModalDrive.volumeLabel}</span>
+              <span className="text-[#849997]">&middot;</span>
+              <span className="text-[#9cb2af]">
+                {scanModalDrive.fileSystem} ({formatBytes(scanModalDrive.freeBytes)} free)
+              </span>
+            </div>
+
+            {scanModalStage === "prompt" && (
+              <div className="flex flex-col gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-curtain/40 bg-mahogany/55 text-curtain">
+                    <ScanSearch className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h2
+                      id="usb-scanner-modal-title"
+                      className="text-lg font-bold tracking-tight text-[#fff5ea]"
+                    >
+                      Pendrive Inserted — Scan for Viruses?
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-[#c7d5d3] sm:text-sm">
+                      Would you like USB Guard to run a real Windows Defender malware scan on{" "}
+                      <span className="font-mono font-semibold text-curtain">
+                        {scanModalDrive.driveLetter}\
+                      </span>{" "}
+                      before taking you to your VeraCrypt vault?
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-patina/60 bg-vinyl/70 px-4 py-3 text-xs text-[#b7c7c5]">
+                  Runs <span className="font-mono text-curtain">MpCmdRun.exe</span> deep custom
+                  scan across all files and folders on this USB drive without modifying files unless
+                  you choose to quarantine threats.
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleSkipToVault(scanModalDrive)}
+                    className="rounded-xl border border-patina/80 bg-vinyl/90 px-4 py-2.5 text-xs font-medium text-[#d6e0de] transition hover:border-curtain/60 hover:text-curtain sm:text-sm"
+                  >
+                    No, Go to Vault
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleStartModalScan(scanModalDrive)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-curtain px-5 py-2.5 text-xs font-semibold text-vinyl transition hover:bg-[#ffd4a6] sm:text-sm"
+                  >
+                    <ScanSearch className="h-4 w-4" />
+                    <span>Yes, Scan USB Now</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {scanModalStage === "scanning" && (
+              <div className="flex flex-col gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-curtain/45 bg-mahogany/55 text-curtain">
+                    <RefreshCw className="h-6 w-6 animate-spin" />
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2
+                        id="usb-scanner-modal-title"
+                        className="text-lg font-bold tracking-tight text-[#fff5ea]"
+                      >
+                        Scanning USB Drive for Viruses...
+                      </h2>
+                      <span className="rounded-md border border-patina/70 bg-vinyl/85 px-2 py-0.5 font-mono text-xs font-semibold text-curtain">
+                        {scanElapsedSec}s
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[#c7d5d3]">
+                      Windows Defender (<span className="font-mono text-curtain">MpCmdRun.exe</span>
+                      ) is scanning files, folders, and archives on{" "}
+                      <span className="font-mono text-curtain">{scanModalDrive.driveLetter}\</span>.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="h-2 w-full overflow-hidden rounded-full border border-patina/60 bg-vinyl/90">
+                  <div className="h-full w-2/3 animate-pulse rounded-full bg-gradient-to-r from-mahogany via-curtain to-[#ffe1be]" />
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 rounded-xl border border-patina/55 bg-vinyl/70 px-4 py-3 text-xs text-[#b7c7c5]">
+                  <p className="flex items-center gap-2">
+                    <Check className="h-3.5 w-3.5 text-curtain" />
+                    <span>USB drive mounted and locked onto {scanModalDrive.driveLetter}</span>
+                  </p>
+                  <p className="flex items-center gap-2">
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin text-curtain" />
+                    <span>Inspecting files for Trojans, Worms, Spyware &amp; Autorun scripts...</span>
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {scanModalStage === "clean" && (
+              <div className="flex flex-col gap-4">
+                {(() => {
+                  const res = scanResults[scanModalDrive.driveLetter];
+                  return (
+                    <>
+                      <div className="flex items-start gap-3.5">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-patina bg-patina/55 text-curtain">
+                          <ShieldCheck className="h-6 w-6" />
+                        </div>
+                        <div>
+                          <h2
+                            id="usb-scanner-modal-title"
+                            className="text-lg font-bold tracking-tight text-[#fff5ea]"
+                          >
+                            No Viruses Found — USB Is Clean
+                          </h2>
+                          <p className="mt-1 text-xs leading-relaxed text-[#c7d5d3] sm:text-sm">
+                            Windows Defender checked{" "}
+                            <span className="font-semibold text-curtain">
+                              {res?.scannedFiles ?? 0} file{(res?.scannedFiles ?? 0) === 1 ? "" : "s"}
+                            </span>{" "}
+                            in{" "}
+                            <span className="font-mono text-curtain">
+                              {((res?.durationMs ?? 0) / 1000).toFixed(1)}s
+                            </span>{" "}
+                            and confirmed {scanModalDrive.driveLetter} is safe.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between rounded-xl border border-patina/60 bg-vinyl/75 px-4 py-2.5 text-xs text-[#b7c7c5]">
+                        <span>
+                          {autoVaultCountdown !== null && autoVaultCountdown > 0
+                            ? `Opening your USB Vault in ${autoVaultCountdown}s...`
+                            : "Ready to manage or unlock your VeraCrypt vault."}
+                        </span>
+                        <span className="font-semibold text-curtain">Clean</span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                        {autoVaultCountdown !== null && (
+                          <button
+                            type="button"
+                            onClick={() => setAutoVaultCountdown(null)}
+                            className="rounded-xl border border-patina/70 bg-vinyl/90 px-4 py-2 text-xs font-medium text-[#b7c7c5] transition hover:text-curtain"
+                          >
+                            Stay Here
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => navigateToVaultWorkspace(scanModalDrive)}
+                          className="inline-flex items-center gap-2 rounded-xl bg-curtain px-5 py-2.5 text-xs font-semibold text-vinyl transition hover:bg-[#ffd4a6] sm:text-sm"
+                        >
+                          <FolderLock className="h-4 w-4" />
+                          <span>Go to Vault Now</span>
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+
+            {scanModalStage === "threat" && (
+              <div className="flex flex-col gap-4">
+                {(() => {
+                  const res = scanResults[scanModalDrive.driveLetter];
+                  return (
+                    <>
+                      <div className="flex items-start gap-3.5">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#c95b42]/75 bg-[#592118] text-curtain">
+                          <ShieldX className="h-6 w-6" />
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold tracking-[0.2em] text-[#ffb9a8] uppercase">
+                            Warning &middot; Malware Detected
+                          </p>
+                          <h2
+                            id="usb-scanner-modal-title"
+                            className="mt-0.5 text-lg font-bold tracking-tight text-[#fff2ee]"
+                          >
+                            Virus Found on USB Drive {scanModalDrive.driveLetter}
+                          </h2>
+                          <p className="mt-1 text-xs leading-relaxed text-[#ffd8cf]">
+                            Detected{" "}
+                            <span className="font-semibold text-curtain">
+                              {res?.threatType ?? "Malware"}
+                            </span>
+                            {res?.threatName ? ` (${res.threatName})` : ""}. Do not open infected
+                            files from this pendrive.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="max-h-40 overflow-y-auto rounded-xl border border-[#c95b42]/60 bg-[#3a150f] p-3 text-xs text-[#ffe3dc]">
+                        {res && res.detections.length > 0 ? (
+                          <ul className="space-y-2">
+                            {res.detections.map((det, idx) => (
+                              <li
+                                key={`${det.threatName}-${idx}`}
+                                className="border-b border-[#c95b42]/30 pb-2 last:border-b-0 last:pb-0"
+                              >
+                                <p className="font-semibold text-curtain">
+                                  {det.threatName} ({det.threatType})
+                                </p>
+                                {det.affectedPaths.length > 0 && (
+                                  <p className="mt-0.5 font-mono text-[11px] break-all text-[#ffd8cf]">
+                                    {det.affectedPaths.join(", ")}
+                                  </p>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p>{res?.message}</p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => navigateToVaultWorkspace(scanModalDrive)}
+                          disabled={remediating}
+                          className="rounded-xl border border-patina/80 bg-vinyl/90 px-3.5 py-2 text-xs font-medium text-[#d6e0de] transition hover:border-curtain/60 hover:text-curtain disabled:opacity-50"
+                        >
+                          Go to Vault Anyway
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleStartModalScan(scanModalDrive)}
+                          disabled={remediating}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-curtain/45 bg-mahogany/70 px-3.5 py-2 text-xs font-medium text-curtain transition hover:bg-mahogany disabled:opacity-50"
+                        >
+                          <ScanSearch className="h-3.5 w-3.5" />
+                          <span>Re-scan</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleQuarantineThreats(scanModalDrive.driveLetter)}
+                          disabled={remediating}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-curtain px-4 py-2 text-xs font-semibold text-vinyl transition hover:bg-[#ffd4a6] disabled:opacity-50"
+                        >
+                          <ShieldCheck className="h-4 w-4" />
+                          <span>
+                            {remediating ? "Quarantining..." : "Quarantine Threats (Defender)"}
+                          </span>
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+
+            {scanModalStage === "error" && (
+              <div className="flex flex-col gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-curtain/45 bg-mahogany/60 text-curtain">
+                    <AlertTriangle className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h2
+                      id="usb-scanner-modal-title"
+                      className="text-lg font-bold tracking-tight text-[#fff5ea]"
+                    >
+                      Virus Scan Could Not Complete
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-[#f2d6c7]">
+                      {scanErrorDetail ?? "Windows Defender reported an error while scanning this drive."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => navigateToVaultWorkspace(scanModalDrive)}
+                    className="rounded-xl border border-patina/80 bg-vinyl/90 px-4 py-2 text-xs font-medium text-[#d6e0de] transition hover:border-curtain/60 hover:text-curtain"
+                  >
+                    Continue to Vault
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleStartModalScan(scanModalDrive)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-curtain px-4 py-2 text-xs font-semibold text-vinyl transition hover:bg-[#ffd4a6]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Retry Virus Scan</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

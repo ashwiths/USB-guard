@@ -16,7 +16,7 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
 };
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 #[cfg(windows)]
 use tauri::{Emitter, Manager};
@@ -152,21 +152,24 @@ pub struct DriveScanResult {
     pub message: String,
     pub scanner: String,
     pub scanned_at_epoch_ms: u64,
+    pub scanned_files: u64,
+    pub duration_ms: u64,
 }
 
-/// Event payload emitted when a background scan begins on a USB drive.
+/// Event payload emitted when a scan begins on a USB drive.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScanStartedPayload {
     pub drive_letter: String,
 }
 
-/// Shared state tracking background USB insertion monitoring and cached scan results.
+/// Shared state tracking background USB insertion monitoring, confirmation prompts, and cached scan results.
 #[derive(Clone, Default)]
 pub struct UsbMonitorState {
     pub results: Arc<Mutex<HashMap<String, DriveScanResult>>>,
     pub scanning: Arc<Mutex<HashSet<String>>>,
     pub dismissed_alerts: Arc<Mutex<HashSet<String>>>,
+    pub pending_prompts: Arc<Mutex<Vec<UsbDriveInfo>>>,
     pub stop_flag: Arc<AtomicBool>,
 }
 
@@ -1381,6 +1384,8 @@ pub fn parse_defender_output(
             message,
             scanner,
             scanned_at_epoch_ms,
+            scanned_files: 0,
+            duration_ms: 0,
         };
     }
 
@@ -1395,6 +1400,8 @@ pub fn parse_defender_output(
             message: format!("No threats detected on {drive_letter}."),
             scanner,
             scanned_at_epoch_ms,
+            scanned_files: 0,
+            duration_ms: 0,
         };
     }
 
@@ -1418,6 +1425,8 @@ pub fn parse_defender_output(
             ),
             scanner,
             scanned_at_epoch_ms,
+            scanned_files: 0,
+            duration_ms: 0,
         };
     }
 
@@ -1443,11 +1452,67 @@ pub fn parse_defender_output(
         },
         scanner,
         scanned_at_epoch_ms,
+        scanned_files: 0,
+        duration_ms: 0,
     }
 }
 
-/// Runs a Windows Defender custom scan (`MpCmdRun.exe -Scan -ScanType 3 -File <drive_root>`) synchronously.
-pub fn scan_drive_blocking(drive_letter: &str) -> Result<DriveScanResult, String> {
+/// Counts accessible user files under `root` within bounded entry and wall-clock limits.
+pub fn count_drive_files_bounded(root: &Path, max_files: u64, time_budget_ms: u64) -> u64 {
+    let start = Instant::now();
+    let mut stack = vec![root.to_path_buf()];
+    let mut count = 0u64;
+
+    while let Some(dir) = stack.pop() {
+        if count >= max_files || start.elapsed().as_millis() as u64 >= time_budget_ms {
+            break;
+        }
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            if count >= max_files || start.elapsed().as_millis() as u64 >= time_budget_ms {
+                break;
+            }
+            let name = entry.file_name();
+            let name_lower = name.to_string_lossy().to_ascii_lowercase();
+            if name_lower == "system volume information" || name_lower == "$recycle.bin" {
+                continue;
+            }
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_dir() {
+                stack.push(entry.path());
+            } else if ft.is_file() {
+                count += 1;
+            }
+        }
+    }
+
+    count
+}
+
+fn upsert_pending_prompt(prompts: &mut Vec<UsbDriveInfo>, drive: UsbDriveInfo) {
+    if let Some(existing) = prompts
+        .iter_mut()
+        .find(|item| item.drive_letter == drive.drive_letter)
+    {
+        *existing = drive;
+    } else {
+        prompts.push(drive);
+    }
+}
+
+fn remove_pending_prompt(prompts: &mut Vec<UsbDriveInfo>, drive_letter: &str) {
+    prompts.retain(|item| item.drive_letter != drive_letter);
+}
+
+#[cfg(windows)]
+fn run_defender_scan_internal(
+    drive_letter: &str,
+    disable_remediation: bool,
+) -> Result<DriveScanResult, String> {
     let normalized = normalize_drive_letter(drive_letter)?;
     let drive_root = format!("{normalized}\\");
 
@@ -1455,47 +1520,56 @@ pub fn scan_drive_blocking(drive_letter: &str) -> Result<DriveScanResult, String
         return Err(format!("Drive {normalized} is not accessible or not connected."));
     }
 
+    let Some(mpcmdrun) = locate_mpcmdrun() else {
+        return Ok(DriveScanResult {
+            drive_letter: normalized,
+            status: ScanStatus::ScanUnavailable,
+            threat_name: None,
+            threat_type: None,
+            affected_paths: Vec::new(),
+            detections: Vec::new(),
+            message: "Windows Defender MpCmdRun.exe was not found on this system.".into(),
+            scanner: "Windows Defender (MpCmdRun.exe)".into(),
+            scanned_at_epoch_ms: current_epoch_ms(),
+            scanned_files: 0,
+            duration_ms: 0,
+        });
+    };
+
+    let started = Instant::now();
+    let scanned_files = count_drive_files_bounded(Path::new(&drive_root), 100_000, 1_500);
+
+    let mut args = vec!["-Scan", "-ScanType", "3", "-File", &drive_root];
+    if disable_remediation {
+        args.push("-DisableRemediation");
+    }
+
+    let output = Command::new(&mpcmdrun)
+        .args(&args)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| format!("Failed to execute MpCmdRun.exe for {normalized}: {e}"))?;
+
+    let duration_ms = started.elapsed().as_millis() as u64;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    let mut result = parse_defender_output(&normalized, output.status.code(), &stdout, &stderr);
+    result.scanned_files = scanned_files;
+    result.duration_ms = duration_ms;
+    Ok(result)
+}
+
+/// Runs a Windows Defender custom scan (`MpCmdRun.exe -Scan -ScanType 3 -File <drive_root> -DisableRemediation`) synchronously.
+pub fn scan_drive_blocking(drive_letter: &str) -> Result<DriveScanResult, String> {
     #[cfg(windows)]
     {
-        let Some(mpcmdrun) = locate_mpcmdrun() else {
-            return Ok(DriveScanResult {
-                drive_letter: normalized,
-                status: ScanStatus::ScanUnavailable,
-                threat_name: None,
-                threat_type: None,
-                affected_paths: Vec::new(),
-                detections: Vec::new(),
-                message: "Windows Defender MpCmdRun.exe was not found on this system.".into(),
-                scanner: "Windows Defender (MpCmdRun.exe)".into(),
-                scanned_at_epoch_ms: current_epoch_ms(),
-            });
-        };
-
-        let output = Command::new(&mpcmdrun)
-            .args([
-                "-Scan",
-                "-ScanType",
-                "3",
-                "-File",
-                &drive_root,
-                "-DisableRemediation",
-            ])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()
-            .map_err(|e| format!("Failed to execute MpCmdRun.exe for {normalized}: {e}"))?;
-
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        Ok(parse_defender_output(
-            &normalized,
-            output.status.code(),
-            &stdout,
-            &stderr,
-        ))
+        run_defender_scan_internal(drive_letter, true)
     }
 
     #[cfg(not(windows))]
     {
+        let normalized = normalize_drive_letter(drive_letter)?;
         Ok(DriveScanResult {
             drive_letter: normalized,
             status: ScanStatus::ScanUnavailable,
@@ -1506,7 +1580,23 @@ pub fn scan_drive_blocking(drive_letter: &str) -> Result<DriveScanResult, String
             message: "Windows Defender scanning is only supported on Windows.".into(),
             scanner: "Windows Defender (MpCmdRun.exe)".into(),
             scanned_at_epoch_ms: current_epoch_ms(),
+            scanned_files: 0,
+            duration_ms: 0,
         })
+    }
+}
+
+/// Runs Windows Defender with active remediation to quarantine detected threats, then re-verifies the drive.
+pub fn remediate_drive_blocking(drive_letter: &str) -> Result<DriveScanResult, String> {
+    #[cfg(windows)]
+    {
+        let _remediate = run_defender_scan_internal(drive_letter, false)?;
+        run_defender_scan_internal(drive_letter, true)
+    }
+
+    #[cfg(not(windows))]
+    {
+        scan_drive_blocking(drive_letter)
     }
 }
 
@@ -1528,50 +1618,7 @@ fn record_and_emit_scan_result(
     let _ = app.emit("usb-scan-completed", result);
 }
 
-#[cfg(windows)]
-fn trigger_background_scan(app: tauri::AppHandle, state: UsbMonitorState, drive_letter: String) {
-    {
-        let Ok(mut scanning) = state.scanning.lock() else {
-            return;
-        };
-        if !scanning.insert(drive_letter.clone()) {
-            return;
-        }
-    }
-
-    let _ = app.emit(
-        "usb-scan-started",
-        ScanStartedPayload {
-            drive_letter: drive_letter.clone(),
-        },
-    );
-
-    std::thread::spawn(move || {
-        let scan_outcome = scan_drive_blocking(&drive_letter);
-        if let Ok(mut scanning) = state.scanning.lock() {
-            scanning.remove(&drive_letter);
-        }
-
-        let result = match scan_outcome {
-            Ok(res) => res,
-            Err(err) => DriveScanResult {
-                drive_letter: drive_letter.clone(),
-                status: ScanStatus::Error,
-                threat_name: None,
-                threat_type: None,
-                affected_paths: Vec::new(),
-                detections: Vec::new(),
-                message: err,
-                scanner: "Windows Defender (MpCmdRun.exe)".into(),
-                scanned_at_epoch_ms: current_epoch_ms(),
-            },
-        };
-
-        record_and_emit_scan_result(&app, &state, &result);
-    });
-}
-
-/// Starts a background Windows USB arrival/removal watcher that automatically scans new drives.
+/// Starts a background Windows USB arrival/removal watcher that prompts the user before scanning new drives.
 pub fn start_usb_monitor(app: tauri::AppHandle, state: UsbMonitorState) {
     #[cfg(windows)]
     std::thread::spawn(move || {
@@ -1587,7 +1634,7 @@ pub fn start_usb_monitor(app: tauri::AppHandle, state: UsbMonitorState) {
                     let current_letters: HashSet<String> =
                         drives.iter().map(|d| d.drive_letter.clone()).collect();
 
-                    // Remove cached state for unplugged USB drives.
+                    // Remove cached state & pending prompts for unplugged USB drives.
                     let removed: Vec<String> =
                         known_drives.difference(&current_letters).cloned().collect();
                     if !removed.is_empty() {
@@ -1601,22 +1648,41 @@ pub fn start_usb_monitor(app: tauri::AppHandle, state: UsbMonitorState) {
                                 dismissed.remove(letter);
                             }
                         }
+                        if let Ok(mut prompts) = state.pending_prompts.lock() {
+                            for letter in &removed {
+                                remove_pending_prompt(&mut prompts, letter);
+                            }
+                        }
                     }
 
-                    // Trigger background Defender scan for each newly detected USB drive.
+                    // Queue user confirmation prompt for each newly inserted USB pendrive.
                     let newly_connected: Vec<String> =
                         current_letters.difference(&known_drives).cloned().collect();
                     known_drives = current_letters;
 
                     let _ = app.emit("usb-drives-changed", &drives);
 
-                    for letter in newly_connected {
-                        trigger_background_scan(app.clone(), state.clone(), letter);
+                    if !newly_connected.is_empty() {
+                        let new_set: HashSet<&str> =
+                            newly_connected.iter().map(String::as_str).collect();
+                        let newly_inserted_drives: Vec<UsbDriveInfo> = drives
+                            .into_iter()
+                            .filter(|d| new_set.contains(d.drive_letter.as_str()))
+                            .collect();
+
+                        if !newly_inserted_drives.is_empty() {
+                            if let Ok(mut prompts) = state.pending_prompts.lock() {
+                                for drive in &newly_inserted_drives {
+                                    upsert_pending_prompt(&mut prompts, drive.clone());
+                                }
+                            }
+                            let _ = app.emit("usb-scan-prompt", &newly_inserted_drives);
+                        }
                     }
                 }
             }
 
-            std::thread::sleep(std::time::Duration::from_secs(2));
+            std::thread::sleep(std::time::Duration::from_secs(1));
         }
     });
 
@@ -1626,18 +1692,20 @@ pub fn start_usb_monitor(app: tauri::AppHandle, state: UsbMonitorState) {
     }
 }
 
-/// Manually scans (or re-scans) a connected USB drive letter without blocking the UI thread.
-#[tauri::command]
-pub async fn scan_usb_drive(
+async fn run_drive_scan_command(
     app: tauri::AppHandle,
-    state: tauri::State<'_, UsbMonitorState>,
+    state: UsbMonitorState,
     drive_letter: String,
+    remediate: bool,
 ) -> Result<DriveScanResult, String> {
     let normalized = normalize_drive_letter(&drive_letter)?;
-    let state_clone = state.inner().clone();
+
+    if let Ok(mut prompts) = state.pending_prompts.lock() {
+        remove_pending_prompt(&mut prompts, &normalized);
+    }
 
     {
-        let mut scanning = state_clone
+        let mut scanning = state
             .scanning
             .lock()
             .map_err(|_| "USB scanner state lock poisoned.".to_string())?;
@@ -1655,23 +1723,74 @@ pub async fn scan_usb_drive(
     );
 
     let drive_for_scan = normalized.clone();
-    let scan_join = tauri::async_runtime::spawn_blocking(move || scan_drive_blocking(&drive_for_scan))
-        .await
-        .map_err(|e| format!("Background scan task failed: {e}"));
+    let scan_join = tauri::async_runtime::spawn_blocking(move || {
+        if remediate {
+            remediate_drive_blocking(&drive_for_scan)
+        } else {
+            scan_drive_blocking(&drive_for_scan)
+        }
+    })
+    .await
+    .map_err(|e| format!("Background scan task failed: {e}"));
 
-    if let Ok(mut scanning) = state_clone.scanning.lock() {
+    if let Ok(mut scanning) = state.scanning.lock() {
         scanning.remove(&normalized);
     }
 
     let result = scan_join??;
 
     #[cfg(windows)]
-    record_and_emit_scan_result(&app, &state_clone, &result);
+    record_and_emit_scan_result(&app, &state, &result);
 
     #[cfg(not(windows))]
     let _ = app;
 
     Ok(result)
+}
+
+/// Manually scans (or re-scans) a connected USB drive letter without blocking the UI thread.
+#[tauri::command]
+pub async fn scan_usb_drive(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, UsbMonitorState>,
+    drive_letter: String,
+) -> Result<DriveScanResult, String> {
+    run_drive_scan_command(app, state.inner().clone(), drive_letter, false).await
+}
+
+/// Quarantines detected threats on `drive_letter` using Windows Defender and runs a verification scan.
+#[tauri::command]
+pub async fn remediate_usb_threats(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, UsbMonitorState>,
+    drive_letter: String,
+) -> Result<DriveScanResult, String> {
+    run_drive_scan_command(app, state.inner().clone(), drive_letter, true).await
+}
+
+/// Returns pending USB insertion prompts waiting for user confirmation to scan or skip.
+#[tauri::command]
+pub fn get_pending_scan_prompts(state: tauri::State<'_, UsbMonitorState>) -> Vec<UsbDriveInfo> {
+    state
+        .pending_prompts
+        .lock()
+        .map(|p| p.clone())
+        .unwrap_or_default()
+}
+
+/// Dismisses a pending USB scan prompt when the user skips scanning or starts manually.
+#[tauri::command]
+pub fn dismiss_scan_prompt(
+    state: tauri::State<'_, UsbMonitorState>,
+    drive_letter: String,
+) -> Result<(), String> {
+    let normalized = normalize_drive_letter(&drive_letter)?;
+    let mut prompts = state
+        .pending_prompts
+        .lock()
+        .map_err(|_| "Scan prompt lock poisoned.".to_string())?;
+    remove_pending_prompt(&mut prompts, &normalized);
+    Ok(())
 }
 
 /// Returns cached Defender scan results keyed by drive letter (`"D:"`).
@@ -1864,5 +1983,50 @@ Resources               : 1 total
             eprintln!("count_present_usb_devices failed: {err}");
         }
         assert!(result.is_ok(), "count_present_usb_devices failed: {result:?}");
+    }
+
+    #[test]
+    fn manages_pending_scan_prompts_without_duplicates() {
+        let mut prompts = Vec::new();
+        let drive_e = UsbDriveInfo {
+            drive_letter: "E:".into(),
+            volume_label: "USB".into(),
+            file_system: "FAT32".into(),
+            total_bytes: 1024,
+            free_bytes: 512,
+            is_read_only: false,
+            model: None,
+            serial_number: None,
+            pnp_device_id: None,
+            vault_exists: false,
+            vault_path: "E:\\USBGuardVault.hc".into(),
+            vault_size_bytes: None,
+            vault_status: "No Vault".into(),
+        };
+        let mut drive_e_updated = drive_e.clone();
+        drive_e_updated.volume_label = "MY_USB".into();
+
+        upsert_pending_prompt(&mut prompts, drive_e);
+        upsert_pending_prompt(&mut prompts, drive_e_updated);
+        assert_eq!(prompts.len(), 1);
+        assert_eq!(prompts[0].volume_label, "MY_USB");
+
+        remove_pending_prompt(&mut prompts, "E:");
+        assert!(prompts.is_empty());
+    }
+
+    #[test]
+    fn counts_bounded_files_on_temp_directory() {
+        let base = std::env::temp_dir().join("usb_guard_count_test");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("sub")).unwrap();
+        std::fs::create_dir_all(base.join("System Volume Information")).unwrap();
+        std::fs::write(base.join("a.txt"), b"ok").unwrap();
+        std::fs::write(base.join("sub").join("b.txt"), b"ok").unwrap();
+        std::fs::write(base.join("System Volume Information").join("sys.dat"), b"skip").unwrap();
+
+        let count = count_drive_files_bounded(&base, 100, 1000);
+        let _ = std::fs::remove_dir_all(&base);
+        assert_eq!(count, 2);
     }
 }
